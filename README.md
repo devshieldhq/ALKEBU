@@ -8,7 +8,9 @@ ALKEBU is a global, AI-powered conversational commerce platform. It helps custom
 
 ## Try the judge demo
 
-Open the deployed app and choose **Try the live demo**, or visit `/demo` directly.
+**[Open the live ALKEBU demo](https://alkebu-demo.onrender.com/demo)** · [Visit the landing page](https://alkebu-demo.onrender.com)
+
+Choose **Try the live demo**, or visit `/demo` directly.
 
 1. Browse the Northstar Market sample catalogue.
 2. Search or filter products; try the assistant prompts.
@@ -38,6 +40,7 @@ database/
   schema.sql
 docs/
   ARCHITECTURE.md
+  FIBER_PAYMENTS.md
 ```
 
 ## Requirements
