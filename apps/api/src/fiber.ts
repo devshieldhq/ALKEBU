@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { FiberSDK } from "@ckb-ccc/fiber";
 
 const FIBER_TESTNET_CURRENCY = "Fibt" as const;
@@ -42,11 +43,13 @@ export async function createFiberInvoice(input: {
 
   const amountHex = "0x" + input.amountShannons.toString(16);
   const expiryHex = "0x" + expirySeconds.toString(16);
+  const paymentPreimage = "0x" + randomBytes(32).toString("hex");
   const created = await getFiberClient().newInvoice({
     amount: amountHex,
     currency: FIBER_TESTNET_CURRENCY,
     description: input.description,
     expiry: expiryHex,
+    paymentPreimage,
   });
 
   const invoiceAddress = created.invoiceAddress;
