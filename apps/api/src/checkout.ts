@@ -188,6 +188,9 @@ export async function registerCheckoutRoutes(app: FastifyInstance) {
       );
       if (existing.rowCount) {
         const payment = existing.rows[0];
+        if (["EXPIRED", "CANCELLED", "FAILED"].includes(payment.status)) {
+          return reply.code(410).send({ error: "This Fiber invoice has expired. Start a new checkout." });
+        }
         if (payment.invoice_reference && payment.payment_hash) {
           return {
             invoiceAddress: payment.invoice_reference,
@@ -229,7 +232,8 @@ export async function registerCheckoutRoutes(app: FastifyInstance) {
         request.log.error({ err: error }, "Fiber invoice creation failed");
         return reply.code(502).send({ error: "Fiber testnet could not create an invoice. Please retry." });
       }
-    } catch (error) {
+    } catch (error: any) {
+      if (error?.code === "23505") return reply.code(409).send({ error: "Invoice creation is already processing. Retry shortly." });
       request.log.error({ err: error }, "Checkout invoice endpoint failed");
       return reply.code(500).send({ error: "Unable to create payment invoice" });
     }
