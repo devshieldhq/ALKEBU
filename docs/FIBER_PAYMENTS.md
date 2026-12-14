@@ -19,3 +19,27 @@ Inventory reservation needs a scheduled expiry/release worker to restore stock f
 
 Official SDK reference: https://www.fiber.world/docs/build/sdk/js
 Official invoice guide: https://www.fiber.world/docs/concept/payments/invoice-guide
+
+
+## Implemented API surface
+
+The API now exposes these public checkout endpoints. They are not yet live because the API service and PostgreSQL database have not been deployed.
+
+- `POST /api/v1/orders` — validates store/product IDs, recalculates totals from PostgreSQL, checks CKB pricing and stock, reserves stock, and returns a one-time 256-bit checkout token. The raw token is never stored; only its SHA-256 hash is persisted.
+- `POST /api/v1/checkout/:token/fiber-invoice` — creates a CKB testnet invoice from the server-calculated order total. The checkout token is the capability credential.
+- `GET /api/v1/checkout/:token` — checks the invoice with the receiving Fiber node and only changes the order to `PAID` after the node reports `Paid` and the invoice hash, address, amount, and `Fibt` currency match the stored payment.
+
+Example order request:
+
+```json
+{
+  "storeSlug": "northstar-market",
+  "idempotencyKey": "checkout-2026-000001",
+  "customer": { "name": "Sample Customer", "email": "customer@example.com" },
+  "items": [{ "productId": "PRODUCT_UUID", "quantity": 1 }]
+}
+```
+
+The API currently supports native CKB prices only. Product `price_minor` values are shannons (1 CKB = 100,000,000 shannons). It does not convert fiat prices or accept UDTs.
+
+Abandoned checkout stock is released lazily when checkout/order API traffic runs after expiry. A scheduled worker is still needed for timely cleanup when the API is idle. Payment invoice creation is guarded by a unique payment-per-order row; a concurrent invoice request may receive a conflict and should retry. These routes still require build/typecheck and integration testing against PostgreSQL and a real Fiber testnet node before production use.

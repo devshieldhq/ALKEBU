@@ -28,7 +28,7 @@ async function expireAbandonedCheckouts() {
     await client.query(
       `WITH expired AS (
          UPDATE orders SET status = 'EXPIRED', updated_at = now()
-         WHERE status = 'AWAITING_PAYMENT' AND checkout_expires_at <= now()
+         WHERE status = 'AWAITING_PAYMENT' AND checkout_expires_at <= now()\n           AND NOT EXISTS (SELECT 1 FROM payments p WHERE p.order_id = orders.id AND p.status NOT IN ('EXPIRED','CANCELLED','FAILED'))
          RETURNING id
        ), released AS (
          SELECT oi.product_id, SUM(oi.quantity)::int AS quantity
@@ -258,7 +258,7 @@ export async function registerCheckoutRoutes(app: FastifyInstance) {
         const invoiceAmount = invoice?.amount;
         const expectedAmount = "0x" + BigInt(row.amount_minor).toString(16);
         const invoiceHash = invoice?.data?.paymentHash ?? invoice?.data?.payment_hash;
-        if (invoiceHash && invoiceHash.toLowerCase() !== row.payment_hash.toLowerCase()) {
+        if (typeof invoiceHash !== "string" || invoiceHash.toLowerCase() !== row.payment_hash.toLowerCase() || receipt.invoiceAddress !== row.invoice_reference) {
           request.log.error({ paymentId: row.payment_id }, "Fiber invoice identity mismatch");
           return reply.code(502).send({ error: "Payment verification could not be completed." });
         }
