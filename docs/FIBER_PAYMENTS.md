@@ -2,14 +2,14 @@
 
 ## Checkout contract
 
-- `POST /api/v1/orders`: create an order from store slug, customer details, product IDs and quantities. The API must calculate prices from PostgreSQL and check stock inside a transaction. Require an `Idempotency-Key` header.
+- `POST /api/v1/orders`: create an order from store slug, customer details, product IDs and quantities. The API must calculate prices from PostgreSQL and check stock inside a transaction. Require an `idempotencyKey` value in the JSON request body.
 - `POST /api/v1/checkout/:token/fiber-invoice`: create or return the Fiber testnet invoice for an order.
 - `GET /api/v1/checkout/:token`: poll the receiving Fiber node. Only mark an order paid after Fiber reports `Paid` and the invoice hash, amount, and testnet currency match the persisted payment.
 - Checkout tokens should be 256-bit random values; store only their SHA-256 hashes. Expire tokens after 30 minutes.
 
 ## CKB-only MVP pricing
 
-The store `base_currency` and product `currency` must be `CKB`, product `asset_id` must be `CKB`, and `price_minor` must represent integer shannons (1 CKB = 100,000,000 shannons). Do not convert fiat currencies without an explicit rate source and pricing policy.
+The store `base_currency` and product `currency` must be `CKB`, product `asset_id` may be `CKB` or null (native CKB), and `price_minor` must represent integer shannons (1 CKB = 100,000,000 shannons). Do not convert fiat currencies without an explicit rate source and pricing policy.
 
 ## Configuration and operational boundaries
 

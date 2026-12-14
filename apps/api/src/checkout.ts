@@ -290,13 +290,18 @@ export async function registerCheckoutRoutes(app: FastifyInstance) {
         } else if (receipt.status === "Expired" || receipt.status === "Cancelled") {
           await pool.query("UPDATE payments SET status = $1, updated_at = now() WHERE id = $2 AND status <> 'PAID'", [receipt.status.toUpperCase(), row.payment_id]);
           paymentStatus = receipt.status.toUpperCase();
+          await expireAbandonedCheckouts();
         }
       }
       return {
         order: {
           id: row.id,
           orderNumber: row.order_number,
-          status: row.order_status === "AWAITING_PAYMENT" && paymentStatus === "PAID" ? "PAID" : row.order_status,
+          status: row.order_status === "AWAITING_PAYMENT" && paymentStatus === "PAID"
+            ? "PAID"
+            : row.order_status === "AWAITING_PAYMENT" && new Date(row.checkout_expires_at).getTime() <= Date.now() && ["EXPIRED", "CANCELLED", "FAILED"].includes(paymentStatus)
+              ? "EXPIRED"
+              : row.order_status,
           totalShannons: String(row.total_minor),
           currency: row.currency,
           expiresAt: row.checkout_expires_at,
