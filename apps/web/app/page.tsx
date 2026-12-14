@@ -12,7 +12,6 @@ export default function Home() {
       <nav className="nav">
         <a className="brand" href="#"><span className="brand-mark">A</span> ALKEBU</a>
         <span className="nav-note">COMMERCE WITHOUT BORDERS</span>
-        <a className="nav-link" href="https://github.com/devshieldhq/ALKEBU" target="_blank" rel="noreferrer">GitHub ↗</a>
       </nav>
       <section className="hero">
         <div className="eyebrow"><span className="pulse" /> THE NEXT INTERFACE FOR COMMERCE</div>
