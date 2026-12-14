@@ -1,42 +1,21 @@
-# ALKEBU Fiber payments (MVP foundation)
+# ALKEBU Fiber checkout backend
 
-ALKEBU uses the official `@ckb-ccc/fiber` JavaScript SDK. The dependency is pinned to the version currently shown by the Fiber JavaScript SDK documentation so SDK changes cannot silently alter the integration.
+## Checkout contract
 
-## Current scope
+- `POST /api/v1/orders`: create an order from store slug, customer details, product IDs and quantities. The API must calculate prices from PostgreSQL and check stock inside a transaction. Require an `Idempotency-Key` header.
+- `POST /api/v1/checkout/:token/fiber-invoice`: create or return the Fiber testnet invoice for an order.
+- `GET /api/v1/checkout/:token`: poll the receiving Fiber node. Only mark an order paid after Fiber reports `Paid` and the invoice hash, amount, and testnet currency match the persisted payment.
+- Checkout tokens should be 256-bit random values; store only their SHA-256 hashes. Expire tokens after 30 minutes.
 
-- Server-side SDK adapter for creating ordinary Fiber invoices.
-- Server-side invoice status lookup by payment hash.
-- Node connectivity check.
-- Testnet-only guard: the adapter refuses to initialize unless `FIBER_NETWORK=testnet`.
-- CKB testnet invoices only in this first slice. UDT support is a follow-up once asset metadata and decimal handling are modeled explicitly.
+## CKB-only MVP pricing
 
-## Configuration
+The store `base_currency` and product `currency` must be `CKB`, product `asset_id` must be `CKB`, and `price_minor` must represent integer shannons (1 CKB = 100,000,000 shannons). Do not convert fiat currencies without an explicit rate source and pricing policy.
 
-Set these on the API service:
+## Configuration and operational boundaries
 
-- `FIBER_NETWORK=testnet`
-- `FIBER_NODE_URL`: private RPC endpoint for a Fiber node running on CKB testnet.
+Apply migration 0003 after the existing migrations. Configure `DATABASE_URL`, `FIBER_NETWORK=testnet`, and a private `FIBER_NODE_URL` on the API service. Never expose Fiber RPC publicly.
 
-Do not expose the Fiber node RPC to the public internet. Put it on a private network and allow access only from the ALKEBU API. Never put node credentials in browser code. The current SDK adapter does not assume an undocumented authentication header; if the chosen node gateway requires one, add and test that transport explicitly before deployment.
+Inventory reservation needs a scheduled expiry/release worker to restore stock for abandoned checkouts. The API, database, Fiber node, and an end-to-end testnet payment are not yet deployed/verified. A shared receiver node is platform custody, not merchant-direct settlement.
 
-## Invoice flow
-
-1. Create the customer order and persist its server-calculated total.
-2. Convert the CKB amount to shannons (1 CKB = 100,000,000 shannons).
-3. Call `createFiberInvoice({ amountShannons, description })`.
-4. Persist the invoice address and payment hash against the order.
-5. Poll `getFiberInvoice(paymentHash)` from the server.
-6. Mark the payment and order paid only when the receiver node reports `Paid`, after checking the returned invoice identity and expected amount against the persisted order.
-
-The adapter deliberately does not mark orders paid, accept client-supplied amounts, or expose a public checkout endpoint. Those belong in the transactional checkout service and must be added with order capability tokens and idempotency before public use.
-
-## Important deployment boundary
-
-This code is an integration foundation, not a live payment deployment. ALKEBU does not yet have a configured Fiber node, testnet wallet/funds, API hosting, or database deployment. The current Render service hosts only the web app. No real payment has been sent or verified.
-
-For a production merchant marketplace, payment receiving identity and settlement must be merchant-controlled or explicitly delegated. A shared platform node would be platform custody and must never be presented as direct merchant settlement.
-
-## References
-
-- Fiber JavaScript SDK: https://www.fiber.world/docs/build/sdk/js
-- Fiber invoice guide: https://www.fiber.world/docs/concept/payments/invoice-guide
+Official SDK reference: https://www.fiber.world/docs/build/sdk/js
+Official invoice guide: https://www.fiber.world/docs/concept/payments/invoice-guide
