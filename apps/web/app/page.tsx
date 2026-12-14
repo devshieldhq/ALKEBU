@@ -1,3 +1,5 @@
+"use client";
+
 const steps = [
   { number: "01", title: "Discover", copy: "Find products and ask questions in the conversations you already use." },
   { number: "02", title: "Order", copy: "Build a cart, confirm the details, and place an order without friction." },
