@@ -7,10 +7,23 @@ CREATE TABLE merchants (
   display_name TEXT NOT NULL,
   legal_name TEXT,
   contact_email TEXT,
+  phone_e164 TEXT UNIQUE,
   default_locale TEXT NOT NULL DEFAULT 'en',
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+CREATE TABLE whatsapp_auth_challenges (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  phone_e164 TEXT NOT NULL,
+  code_hash TEXT NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0 AND attempts <= 5),
+  expires_at TIMESTAMPTZ NOT NULL,
+  consumed_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX whatsapp_auth_challenges_phone_created_idx ON whatsapp_auth_challenges(phone_e164, created_at DESC);
+CREATE INDEX whatsapp_auth_challenges_expiry_idx ON whatsapp_auth_challenges(expires_at);
 
 CREATE TABLE stores (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
