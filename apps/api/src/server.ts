@@ -1,6 +1,7 @@
 import "dotenv/config";
 import Fastify from "fastify";
 import cors from "@fastify/cors";
+import rateLimit from "@fastify/rate-limit";
 import jwt from "@fastify/jwt";
 import { z } from "zod";
 import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
@@ -9,6 +10,8 @@ import { pool } from "./db.js";
 const app = Fastify({ logger: true });
 const jwtSecret = process.env.JWT_SECRET;
 const otpSecret = process.env.AUTH_OTP_SECRET;
+
+await app.register(rateLimit, { max: 60, timeWindow: "1 minute" });
 
 await app.register(cors, {
   origin: process.env.WEB_ORIGIN ?? "http://localhost:3000",
@@ -120,7 +123,7 @@ app.get("/api/v1", async () => ({
 }));
 
 const authRequestSchema = z.object({ phone: phoneSchema });
-app.post("/api/v1/auth/whatsapp/request", async (request, reply) => {
+app.post("/api/v1/auth/whatsapp/request", { config: { rateLimit: { max: 5, timeWindow: "1 minute" } } }, async (request, reply) => {
   const parsed = authRequestSchema.safeParse(request.body);
   if (!parsed.success) return reply.code(400).send({ error: "Enter a valid phone number in international format, including + and country code." });
   if (!(await requireDatabase(reply))) return;
