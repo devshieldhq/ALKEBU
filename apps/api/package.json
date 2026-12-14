@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
+    "@ckb-ccc/fiber": "0.0.0-canary-20260505020844",
     "@fastify/cors": "^10.0.2",
     "@fastify/jwt": "^9.1.0",
     "@fastify/rate-limit": "^10.2.1",
