@@ -12,14 +12,13 @@ export default function Home() {
         <span className="nav-note">COMMERCE WITHOUT BORDERS</span>
         <a className="nav-link" href="https://github.com/devshieldhq/ALKEBU" target="_blank" rel="noreferrer">GitHub ↗</a>
       </nav>
-
       <section className="hero">
         <div className="eyebrow"><span className="pulse" /> THE NEXT INTERFACE FOR COMMERCE</div>
         <h1>Great commerce<br />starts with a <em>conversation.</em></h1>
         <p className="hero-copy">Discover, order, and pay from the conversations you already have. One global commerce layer, connected by Fiber.</p>
         <div className="hero-actions">
-          <a className="primary-button" href="#how-it-works">Explore the experience <span>↗</span></a>
-          <a className="secondary-button" href="https://github.com/devshieldhq/ALKEBU" target="_blank" rel="noreferrer">View the project</a>
+          <a className="primary-button" href="/demo">Try the live demo <span>↗</span></a>
+          <a className="secondary-button" href="#how-it-works">Explore the experience</a>
         </div>
         <div className="orbit orbit-one" /><div className="orbit orbit-two" />
         <div className="hero-glow" />
@@ -37,18 +36,17 @@ export default function Home() {
         <div className="floating-tag tag-top">✦ AI-assisted shopping</div>
         <div className="floating-tag tag-bottom"><span className="secure-dot" /> Fiber payment layer</div>
       </section>
-
       <section className="proof">
         <div><strong>01</strong><span>Conversation-first</span></div>
         <div><strong>∞</strong><span>Built for global commerce</span></div>
         <div><strong>↗</strong><span>Fiber-connected payments</span></div>
       </section>
-
       <section className="how" id="how-it-works">
         <div className="section-kicker">A NEW WAY TO BUY</div>
         <h2>From hello to<br /><em>order confirmed.</em></h2>
         <div className="steps">{steps.map((step) => <article className="step" key={step.number}><span>{step.number}</span><h3>{step.title}</h3><p>{step.copy}</p></article>)}</div>
       </section>
+      <section className="demo-callout"><div><span>DON'T JUST TAKE OUR WORD FOR IT</span><h2>Take ALKEBU for a spin.</h2><p>Browse a sample shop, build your cart, and place a sandbox order.</p></div><a href="/demo">Launch interactive demo ↗</a></section>
       <footer><a className="brand" href="#"><span className="brand-mark">A</span> ALKEBU</a><span>Commerce Without Borders.</span><span>Built for everywhere.</span></footer>
       <style jsx>{`
         .nav{height:82px;max-width:1200px;margin:auto;padding:0 32px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);position:relative;z-index:2}
@@ -68,10 +66,11 @@ export default function Home() {
         .chat-input{height:45px;margin:0 12px;display:flex;align-items:center;justify-content:space-between;font-size:9px;color:#8a9387}.chat-input span{background:#5b9e3c;color:white;border-radius:50%;width:23px;height:23px;display:grid;place-items:center}
         .floating-tag{position:absolute;background:#151d27;border:1px solid #344239;padding:11px 14px;border-radius:8px;font-size:10px;box-shadow:0 10px 30px #0005;z-index:2}.tag-top{right:15px;top:175px;color:var(--accent)}.tag-bottom{right:35px;bottom:100px;color:#c4cfbf}.secure-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--accent);margin-right:7px}
         .proof{border-top:1px solid var(--line);border-bottom:1px solid var(--line);max-width:1200px;margin:auto;padding:25px 32px;display:flex;justify-content:space-between}.proof div{display:flex;align-items:center;gap:13px}.proof strong{font:600 22px 'Space Grotesk';color:var(--accent)}.proof span{font-size:11px;color:var(--muted)}
-        .how{max-width:1200px;margin:auto;padding:105px 32px 115px}.how h2{font-size:55px;margin:20px 0 55px}.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}.step{border:1px solid var(--line);background:linear-gradient(145deg,#121a25,#0c111a);border-radius:12px;padding:26px;min-height:180px}.step>span{font-size:10px;color:var(--accent);letter-spacing:.12em}.step h3{font:600 23px 'Space Grotesk';margin:28px 0 8px}.step p{color:var(--muted);font-size:12px;line-height:1.7;margin:0}
+        .how{max-width:1200px;margin:auto;padding:105px 32px 80px}.how h2{font-size:55px;margin:20px 0 55px}.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}.step{border:1px solid var(--line);background:linear-gradient(145deg,#121a25,#0c111a);border-radius:12px;padding:26px;min-height:180px}.step>span{font-size:10px;color:var(--accent);letter-spacing:.12em}.step h3{font:600 23px 'Space Grotesk';margin:28px 0 8px}.step p{color:var(--muted);font-size:12px;line-height:1.7;margin:0}
+        .demo-callout{max-width:1136px;margin:0 auto 90px;padding:28px 30px;border:1px solid #ffffff18;border-radius:13px;background:linear-gradient(110deg,#14211a,#111723);display:flex;align-items:center;justify-content:space-between;gap:20px}.demo-callout span{font-size:9px;letter-spacing:.16em;color:var(--accent)}.demo-callout h2{font-size:27px;margin:10px 0 5px}.demo-callout p{font-size:11px;color:var(--muted);margin:0}.demo-callout>a{background:var(--accent);color:#14200e;padding:13px 17px;border-radius:7px;font-size:11px;font-weight:700;white-space:nowrap}
         footer{max-width:1200px;margin:auto;border-top:1px solid var(--line);padding:25px 32px;display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-size:10px}
-        @media(max-width:850px){.hero{padding-top:75px;min-height:980px}.chat-card{top:530px;right:calc(50% - 160px)}.orbit{top:500px;right:calc(50% - 265px)}.orbit-two{top:555px;right:calc(50% - 210px)}.hero-glow{top:500px;right:calc(50% - 235px)}.tag-top{top:525px;right:5%}.tag-bottom{bottom:55px;right:5%}.proof{gap:20px;flex-wrap:wrap}.steps{grid-template-columns:1fr}.nav-note{display:none}}
-        @media(max-width:520px){.nav{padding:0 18px}.hero,.how{padding-left:20px;padding-right:20px}.hero{min-height:970px}.hero-copy{font-size:14px}.hero-actions{flex-wrap:wrap}.chat-card{top:540px}.orbit{top:510px}.orbit-two{top:565px}.hero-glow{top:510px}.proof{padding:22px 20px}.proof div{width:100%}.how{padding-top:75px;padding-bottom:75px}footer{padding:22px 20px;gap:12px;flex-wrap:wrap}footer span:last-child{display:none}}
+        @media(max-width:850px){.hero{padding-top:75px;min-height:980px}.chat-card{top:530px;right:calc(50% - 160px)}.orbit{top:500px;right:calc(50% - 265px)}.orbit-two{top:555px;right:calc(50% - 210px)}.hero-glow{top:500px;right:calc(50% - 235px)}.tag-top{top:525px;right:5%}.tag-bottom{bottom:55px;right:5%}.proof{gap:20px;flex-wrap:wrap}.steps{grid-template-columns:1fr}.nav-note{display:none}.demo-callout{margin:0 22px 60px;align-items:flex-start;flex-direction:column}}
+        @media(max-width:520px){.nav{padding:0 18px}.hero,.how{padding-left:20px;padding-right:20px}.hero{min-height:970px}.hero-copy{font-size:14px}.hero-actions{flex-wrap:wrap}.chat-card{top:540px}.orbit{top:510px}.orbit-two{top:565px}.hero-glow{top:510px}.proof{padding:22px 20px}.proof div{width:100%}.how{padding-top:75px;padding-bottom:65px}footer{padding:22px 20px;gap:12px;flex-wrap:wrap}footer span:last-child{display:none}}
       `}</style>
     </main>
   );

@@ -4,7 +4,19 @@
 
 ALKEBU is a global, AI-powered conversational commerce platform. It helps customers discover products, place orders, and pay through familiar messaging experiences, with Fiber Network payments as a first-class payment rail.
 
-> Status: early MVP foundation. Payment and messaging integrations are deliberately isolated behind adapters and must be configured against official provider documentation before production use.
+> Status: interactive product demo and early MVP foundation. The judge sandbox uses sample products and creates local demo orders only. It does not initiate or claim real Fiber payments.
+
+## Try the judge demo
+
+Open the deployed app and choose **Try the live demo**, or visit `/demo` directly.
+
+1. Browse the Northstar Market sample catalogue.
+2. Search or filter products; try the assistant prompts.
+3. Add products and adjust quantities in your cart.
+4. Continue to checkout and enter sample details.
+5. Create a sandbox order and inspect its demo-only payment status.
+
+The demo is deliberately transparent: no real charge is made and no Fiber settlement is claimed. Real Fiber testnet invoice creation and server-side payment verification are separate integration work.
 
 ## Product direction
 
@@ -19,8 +31,8 @@ ALKEBU is a global, AI-powered conversational commerce platform. It helps custom
 ```text
 apps/
   api/       Fastify API
-  web/       Next.js web app
-packages/
+  web/       Next.js web app and interactive judge demo
+  packages/
   shared/    Shared domain types and validation
 database/
   schema.sql
@@ -32,7 +44,7 @@ docs/
 
 - Node.js 20+
 - npm 10+
-- PostgreSQL 16+
+- PostgreSQL 16+ (for the persistent commerce API as it is implemented)
 
 ## Getting started
 
@@ -42,19 +54,21 @@ cp .env.example .env
 npm run dev
 ```
 
-The workspace scripts are added as each application foundation lands. Configure credentials locally; never commit real secrets.
+Then open `http://localhost:3000/demo`.
 
-## Current MVP sequence
+Configure credentials locally; never commit real secrets.
 
-1. Commerce API and persistence foundation.
-2. Store catalogue, cart, and order lifecycle.
+## MVP sequence
+
+1. Interactive judge sandbox with catalogue, cart, and demo order.
+2. Commerce API and persistent inventory/order lifecycle.
 3. Fiber Testnet invoice creation and authoritative payment verification.
 4. WhatsApp Cloud API webhook and messaging adapter.
-5. Merchant workspace, customer checkout, tests, and hosted demo.
+5. Merchant workspace, end-to-end tests, and hosted demo.
 
 ## Payment safety
 
-An order is never considered paid because a customer shares a screenshot or a client-side page says so. The backend must verify the payment against the configured Fiber integration, including invoice reference, amount, asset, recipient, and final payment state. Webhook/event processing must be idempotent.
+An order is never considered paid because a customer shares a screenshot or a client-side page says so. The backend must verify the payment against the configured Fiber integration, including invoice reference, amount, asset, recipient, and final payment state. Webhook/event processing must be idempotent. Never store customer private keys.
 
 ## License
 
