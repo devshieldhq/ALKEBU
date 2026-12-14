@@ -6,6 +6,7 @@ import jwt from "@fastify/jwt";
 import { z } from "zod";
 import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
 import { pool } from "./db.js";
+import { registerCheckoutRoutes } from "./checkout.js";
 
 const app = Fastify({ logger: true });
 const jwtSecret = process.env.JWT_SECRET;
@@ -323,6 +324,8 @@ app.get("/api/v1/stores/:slug/products", async (request, reply) => {
     return reply.code(500).send({ error: "Unable to load catalogue" });
   }
 });
+
+await registerCheckoutRoutes(app);
 
 const port = Number(process.env.API_PORT ?? process.env.PORT ?? 4000);
 const host = process.env.HOST ?? "0.0.0.0";

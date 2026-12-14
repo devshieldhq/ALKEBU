@@ -70,8 +70,14 @@ CREATE TABLE orders (
   total_minor BIGINT NOT NULL CHECK (total_minor >= 0),
   currency TEXT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  idempotency_key TEXT,
+  checkout_token_hash TEXT,
+  checkout_expires_at TIMESTAMPTZ
 );
+CREATE UNIQUE INDEX orders_store_idempotency_key_idx ON orders(store_id,idempotency_key) WHERE idempotency_key IS NOT NULL;
+CREATE UNIQUE INDEX orders_checkout_token_hash_idx ON orders(checkout_token_hash) WHERE checkout_token_hash IS NOT NULL;
+CREATE INDEX orders_checkout_expiry_idx ON orders(checkout_expires_at) WHERE status='AWAITING_PAYMENT';
 
 CREATE TABLE order_items (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -96,7 +102,8 @@ CREATE TABLE payments (
     CHECK (status IN ('CREATED','INVOICE_GENERATED','AWAITING_PAYMENT','PAID','EXPIRED','FAILED','CANCELLED')),
   verified_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  invoice_expires_at TIMESTAMPTZ
 );
 
 CREATE TABLE payment_events (
