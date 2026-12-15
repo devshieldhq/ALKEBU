@@ -330,7 +330,7 @@ app.get("/api/v1/stores/:slug/products", async (request, reply) => {
 
 
 const sandboxInvoiceSchema = z.object({
-  amountShannons: z.string().regex(/^[1-9]\\d{0,7}$/),
+  amountShannons: z.string().regex(/^[1-9]\d{0,7}$/),
   description: z.string().trim().min(1).max(120).optional(),
 });
 const sandboxInvoiceParams = z.object({
