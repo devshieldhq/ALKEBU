@@ -30,6 +30,16 @@ Set the Meta webhook callback URL to `https://YOUR_API_HOST/api/v1/whatsapp/webh
 
 Apply the SQL migration in `database/migrations/0004_whatsapp_first_marketplace.sql` to the PostgreSQL database before enabling the webhook.
 
+### Local conversation simulator
+
+With `NODE_ENV=development` and the API database configured, send a simulated WhatsApp text event to `POST /api/v1/whatsapp/dev/message`:
+
+```json
+{"phone":"+254700000001","text":"hello"}
+```
+
+The endpoint returns ALKEBU's reply without contacting Meta. It also accepts `location` (latitude/longitude/name/address) and `imageMediaId` payloads to exercise those conversation branches. This route is registered only in development or test mode. It is not available in production.
+
 ## Fiber payments
 
 Fiber is the only supported payment method. The API must connect to a trusted private Fiber node on CKB Testnet. Never expose a local Fiber RPC port publicly. An order must not be marked paid based on screenshots, customer claims or client-side state. Verify invoice identity, amount, asset and paid state server-side.
