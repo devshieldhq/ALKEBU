@@ -1,0 +1,194 @@
+import type { FastifyInstance } from "fastify";
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { pool } from "./db.js";
+
+type IncomingMessage = {
+  id?: string;
+  from?: string;
+  type?: string;
+  text?: { body?: string };
+  button?: { text?: string; payload?: string };
+  interactive?: { button_reply?: { id?: string; title?: string }; list_reply?: { id?: string; title?: string } };
+  location?: { latitude?: number; longitude?: number; name?: string; address?: string };
+  image?: { id?: string; caption?: string };
+};
+
+const phone = (value: string) => "+" + value.replace(/^\+/, "");
+const normalize = (value: string) => value.trim().toLowerCase();
+const config = () => ({
+  version: process.env.WHATSAPP_API_VERSION,
+  phoneNumberId: process.env.WHATSAPP_PHONE_NUMBER_ID,
+  token: process.env.WHATSAPP_ACCESS_TOKEN,
+});
+
+async function sendText(to: string, body: string) {
+  const { version, phoneNumberId, token } = config();
+  if (!version || !phoneNumberId || !token) throw new Error("WhatsApp Cloud API is not configured");
+  const response = await fetch(`https://graph.facebook.com/${version}/${phoneNumberId}/messages`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ messaging_product: "whatsapp", recipient_type: "individual", to: to.replace(/^\+/, ""), type: "text", text: { preview_url: false, body } }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!response.ok) throw new Error(`WhatsApp send failed (${response.status}): ${(await response.text()).slice(0, 300)}`);
+}
+
+function extractMessages(payload: any): IncomingMessage[] {
+  const messages: IncomingMessage[] = [];
+  for (const entry of payload?.entry ?? []) for (const change of entry?.changes ?? []) {
+    for (const message of change?.value?.messages ?? []) messages.push(message as IncomingMessage);
+  }
+  return messages;
+}
+
+export async function registerWhatsAppRoutes(app: FastifyInstance) {
+  app.get("/api/v1/whatsapp/webhook", async (request, reply) => {
+    const query = request.query as Record<string, string>;
+    const verifyToken = process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN;
+    if (query["hub.mode"] === "subscribe" && verifyToken && query["hub.verify_token"] === verifyToken) {
+      return reply.type("text/plain").send(query["hub.challenge"] ?? "");
+    }
+    return reply.code(403).send("Webhook verification failed");
+  });
+
+  app.post("/api/v1/whatsapp/webhook", { config: { rateLimit: { max: 300, timeWindow: "1 minute" } } }, async (request, reply) => {
+    const appSecret = process.env.WHATSAPP_APP_SECRET;
+    const rawBody = (request as typeof request & { rawBody?: Buffer }).rawBody;
+    const signature = request.headers["x-hub-signature-256"];
+    if (!appSecret || !rawBody || typeof signature !== "string") {
+      return reply.code(503).send({ error: "WhatsApp webhook signature verification is not configured" });
+    }
+    const expected = "sha256=" + createHmac("sha256", appSecret).update(rawBody).digest("hex");
+    const suppliedBuffer = Buffer.from(signature);
+    const expectedBuffer = Buffer.from(expected);
+    if (suppliedBuffer.length !== expectedBuffer.length || !timingSafeEqual(suppliedBuffer, expectedBuffer)) {
+      return reply.code(401).send({ error: "Invalid webhook signature" });
+    }
+    if (!pool) return reply.code(503).send({ error: "Database is not configured" });
+
+    const messages = extractMessages(request.body);
+    for (const message of messages) {
+      if (!message.id || !message.from) continue;
+      const sender = phone(message.from);
+      const inserted = await pool.query(
+        "INSERT INTO whatsapp_inbound_messages (message_id, sender_phone, message_type) VALUES ($1, $2, $3) ON CONFLICT (message_id) DO NOTHING RETURNING message_id",
+        [message.id, sender, message.type ?? "unknown"],
+      );
+      if (!inserted.rowCount) continue;
+
+      try {
+        await handleMessage(sender, message);
+      } catch (error) {
+        request.log.error({ err: error, messageId: message.id }, "ALKEBU WhatsApp message handling failed");
+        await sendText(sender, "Sorry, I hit a temporary problem. Please send your message again in a moment.");
+      }
+    }
+    return reply.code(200).send({ received: true });
+  });
+}
+
+async function handleMessage(sender: string, message: IncomingMessage) {
+  if (!pool) return;
+  const text = message.text?.body?.trim() ?? message.button?.payload ?? message.button?.text
+    ?? message.interactive?.button_reply?.id ?? message.interactive?.list_reply?.id ?? "";
+  const command = normalize(text);
+  const contactResult = await pool.query(
+    "INSERT INTO whatsapp_contacts (phone_e164) VALUES ($1) ON CONFLICT (phone_e164) DO UPDATE SET last_seen_at = now() RETURNING role, state, display_name",
+    [sender],
+  );
+  const contact = contactResult.rows[0];
+
+  if (message.location?.latitude != null && message.location.longitude != null) {
+    await pool.query(
+      "UPDATE whatsapp_contacts SET latitude = $2, longitude = $3, location_label = $4, state = CASE WHEN role = 'merchant' THEN 'merchant_home' ELSE 'buyer_home' END WHERE phone_e164 = $1",
+      [sender, message.location.latitude, message.location.longitude, [message.location.name, message.location.address].filter(Boolean).join(", ") || null],
+    );
+    await sendText(sender, "Location saved 📍. " + (contact.role === "merchant"
+      ? "Customers can now discover your business nearby. Send *list* to add an offering."
+      : "I can now prioritize nearby shops, services and rides. Tell me what you need or send *browse*."));
+    return;
+  }
+
+  if (message.type === "image" && message.image?.id) {
+    await pool.query(
+      "UPDATE whatsapp_contacts SET pending_image_media_id = $2 WHERE phone_e164 = $1",
+      [sender, message.image.id],
+    );
+    await sendText(sender, "Picture received 📸. " + (contact.role === "merchant"
+      ? "Send *list* with the name of the product or service you want to publish."
+      : "I can help you find products and services. Send *browse* or describe what you need."));
+    return;
+  }
+
+  if (["hi", "hello", "hey", "start", "menu"].includes(command)) {
+    await pool.query("UPDATE whatsapp_contacts SET state = 'choose_role' WHERE phone_e164 = $1", [sender]);
+    await sendText(sender, "Welcome to *ALKEBU* 🌍\nCommerce Without Borders.\n\nAre you joining as a *merchant* or a *buyer*?\n\nReply *Merchant* to list your products or services.\nReply *Buyer* to discover, shop, book or find a ride.");
+    return;
+  }
+
+  if (command === "merchant" || command === "seller") {
+    await pool.query("UPDATE whatsapp_contacts SET role = 'merchant', state = 'merchant_name' WHERE phone_e164 = $1", [sender]);
+    await sendText(sender, "Welcome, merchant! 🏪\nWhat is your business or professional name?");
+    return;
+  }
+  if (command === "buyer" || command === "customer") {
+    await pool.query("UPDATE whatsapp_contacts SET role = 'buyer', state = 'buyer_home' WHERE phone_e164 = $1", [sender]);
+    await sendText(sender, "Welcome! 🛍️\nTell me what you need, or send *browse* to explore products, services and rides.\n\nShare your WhatsApp location anytime to see nearby options.");
+    return;
+  }
+
+  if (contact.state === "merchant_name") {
+    if (text.length < 2 || text.length > 100) return sendText(sender, "Please send a business or professional name between 2 and 100 characters.");
+    await pool.query("UPDATE whatsapp_contacts SET display_name = $2, state = 'merchant_home' WHERE phone_e164 = $1", [sender, text]);
+    await pool.query(
+      "INSERT INTO merchants (display_name, phone_e164) VALUES ($1, $2) ON CONFLICT (phone_e164) DO UPDATE SET display_name = EXCLUDED.display_name, updated_at = now()",
+      [text, sender],
+    );
+    return sendText(sender, `Great, *${text}*! 🎉\n\nSend *list* to publish a product or service.\nSend *location* to share your business location.\nSend *help* to see merchant actions.`);
+  }
+
+  if (command === "location" || command === "share location") {
+    return sendText(sender, "Use WhatsApp's 📎 attachment menu, choose *Location*, then share your current or business location here.");
+  }
+  if (command === "help") {
+    return sendText(sender, contact.role === "merchant"
+      ? "Merchant actions:\n• *list* — add a product or service\n• *location* — share your business location\n• Send a picture to attach it to your next listing\n• *browse* — preview the marketplace"
+      : "Buyer actions:\n• *browse* — discover available listings\n• *location* — share your location\n• Ask me naturally for a product, service, shop or ride.");
+  }
+
+  if (command === "browse" || command === "shops" || command === "services" || command === "rides") {
+    const kind = command === "rides" ? "ride" : command === "services" ? "service" : null;
+    const result = await pool.query(
+      "SELECT title, description, price_display, kind, location_label FROM alkebu_listings WHERE is_active = true AND ($1::text IS NULL OR kind = $1) ORDER BY created_at DESC LIMIT 8",
+      [kind],
+    );
+    if (!result.rowCount) return sendText(sender, "I don't have published listings in that category yet. Tell me what you're looking for and I'll help you refine the request. Merchants can join by sending *Merchant*.");
+    const lines = result.rows.map((item: any, index: number) => `${index + 1}. *${item.title}* — ${item.price_display ?? "Contact for price"}\n   ${item.description ?? ""}${item.location_label ? "\n   📍 " + item.location_label : ""}`);
+    return sendText(sender, "Here are some ALKEBU listings:\n\n" + lines.join("\n\n") + "\n\nReply with what interests you to continue.");
+  }
+
+  if (contact.role === "merchant") {
+    if (command === "list") {
+      await pool.query("UPDATE whatsapp_contacts SET state = 'listing_title' WHERE phone_e164 = $1", [sender]);
+      return sendText(sender, "Let's publish an offering. Is it a *product*, *service* or *ride*? Then send its name.");
+    }
+    if (contact.state === "listing_title") {
+      await pool.query("UPDATE whatsapp_contacts SET state = 'merchant_home' WHERE phone_e164 = $1", [sender]);
+      return sendText(sender, "I have your listing name. The full listing editor (category, description, Fiber price, images and availability) is being connected. For now, send *help* or *location*.");
+    }
+    return sendText(sender, "Welcome back! Send *list* to add an offering, *location* to share your location, or *help* for commands.");
+  }
+
+  const searchTerm = text.slice(0, 120);
+  if (searchTerm) {
+    const result = await pool.query(
+      "SELECT title, description, price_display, kind, location_label FROM alkebu_listings WHERE is_active = true AND (title ILIKE $1 OR description ILIKE $1) ORDER BY created_at DESC LIMIT 6",
+      [`%${searchTerm.replace(/[%_]/g, "\\$&")}%`],
+    );
+    if (result.rowCount) {
+      const lines = result.rows.map((item: any, index: number) => `${index + 1}. *${item.title}* (${item.kind}) — ${item.price_display ?? "Contact for price"}${item.location_label ? " · " + item.location_label : ""}`);
+      return sendText(sender, "I found these possible matches:\n\n" + lines.join("\n") + "\n\nTell me which one you want to know more about.");
+    }
+  }
+  return sendText(sender, "I'm ALKEBU Assistant 🤖. Tell me what you need — a product, local service, shop, professional or ride — and I'll help you find it. You can also send *browse*.");
+}
