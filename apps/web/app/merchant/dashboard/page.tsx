@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import "./landing.css";
+import "../../landing.css";
 
 /* Sample catalogue, same shape as /demo. Prices are sample data. */
 const PRODUCTS = [
