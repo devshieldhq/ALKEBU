@@ -8,7 +8,7 @@ const PRODUCTS = [
   { id: "phones", name: "Studio Wireless Headphones", price: 89, emoji: "🎧", stock: 7 },
   { id: "coffee", name: "Organic Coffee Blend", price: 16, emoji: "☕", stock: 32 },
 ];
-const usd = (n: number) => \`\${n.toFixed(2)} USD\`;
+const usd = (n: number) => `${n.toFixed(2)} USD`;
 const find = (id: string) => PRODUCTS.find((p) => p.id === id)!;
 
 type View = "customer" | "merchant";
@@ -72,10 +72,10 @@ export default function Home() {
     if (intent.startsWith("add:")) {
       const p = find(intent.slice(4));
       const next = (cart[p.id] ?? 0) + 1;
-      me(\`Add \${p.name}\`);
-      if (next > p.stock) return bot([t(\`Only \${p.stock} in stock.\`)]);
+      me(`Add ${p.name}`);
+      if (next > p.stock) return bot([t(`Only ${p.stock} in stock.`)]);
       setCart({ ...cart, [p.id]: next });
-      return bot([t(\`Added \${p.name}. Anything else?\`)]);
+      return bot([t(`Added ${p.name}. Anything else?`)]);
     }
     switch (intent) {
       case "browse": me("Show me your products"); return bot([t("Here is what is in stock today:"), { who: "bot", kind: "products" }]);
@@ -88,7 +88,7 @@ export default function Home() {
       case "confirm": {
         const c = "ALK-" + Math.random().toString(36).slice(2, 6).toUpperCase();
         me("Confirm order"); setCode(c); setStage("invoice");
-        return bot([t(\`Order \${c} placed.\`), { who: "bot", kind: "invoice", code: c, total }]);
+        return bot([t(`Order ${c} placed.`), { who: "bot", kind: "invoice", code: c, total }]);
       }
       case "cancel": me("Not yet"); setStage("shop"); return bot([t("No problem. Nothing was ordered.")]);
       case "simulate":
@@ -97,7 +97,7 @@ export default function Home() {
           ["Fiber node reports the invoice as paid", "Backend checks amount, asset and recipient", "Order marked paid and stock updated", "Receipt sent to you"].map((s) => ({ who: "bot" as const, kind: "step" as const, lines: [s] })),
           750,
         );
-      case "track": me("Where is my order?"); return bot([t(\`Order \${code} is paid and being prepared. (Sample status)\`)]);
+      case "track": me("Where is my order?"); return bot([t(`Order ${code} is paid and being prepared. (Sample status)`)]);
       case "reset": return reset("customer");
       case "sales": me("Show today's sales"); return bot([t("Today (sample data): 7 paid orders, 412.00 USD.", "2 orders are waiting for payment.")]);
       case "stock": me("Which products are almost out of stock?"); return bot([t("Low stock (sample data):", "Studio Wireless Headphones: 2 left", "Everyday Carry Bottle: 3 left")]);
@@ -124,12 +124,12 @@ export default function Home() {
     : [["Show products", "browse"], ["View cart", "cart"], ["Checkout", "checkout"]];
 
   function render(m: Msg, i: number) {
-    const cls = \`lp-b \${m.who}\`;
+    const cls = `lp-b ${m.who}`;
     if (m.kind === "text") return <div key={i} className={cls}>{m.lines!.map((l, j) => <p key={j}>{l}</p>)}</div>;
     if (m.kind === "step") return <div key={i} className={cls}><p>✓ {m.lines![0]}</p></div>;
     if (m.kind === "products")
       return (
-        <div key={i} className={\`\${cls} wide\`}>
+        <div key={i} className={`${cls} wide`}>
           {PRODUCTS.map((p) => (
             <div className="lp-row" key={p.id}>
               <span>{p.emoji}</span><div><b>{p.name}</b><small>{usd(p.price)} · {p.stock} in stock</small></div>
@@ -140,17 +140,17 @@ export default function Home() {
       );
     if (m.kind === "cart" || m.kind === "confirm")
       return (
-        <div key={i} className={\`\${cls} wide\`}>
+        <div key={i} className={`${cls} wide`}>
           <p><b>{m.kind === "confirm" ? "Please confirm your order:" : "Your cart"}</b></p>
           {Object.entries(cart).map(([id, q]) => <p key={id}>{q} × {find(id).name}: {usd(find(id).price * q)}</p>)}
           <p><b>Total: {usd(total)}</b></p>
         </div>
       );
     return (
-      <div key={i} className={\`\${cls} wide\`}>
+      <div key={i} className={`${cls} wide`}>
         <div className="lp-inv">
           <p><b>Order {m.code}</b> · {usd(m.total ?? 0)}</p>
-          <span className={\`lp-pill\${stage === "paid" ? " ok" : ""}\`}>{stage === "paid" ? "PAID (SIMULATED)" : "AWAITING PAYMENT"}</span>
+          <span className={`lp-pill${stage === "paid" ? " ok" : ""}`}>{stage === "paid" ? "PAID (SIMULATED)" : "AWAITING PAYMENT"}</span>
           <p className="lp-fine">Preview only: no real invoice or payment exists. In the live flow an order becomes paid only after the backend verifies the invoice with the Fiber node. A screenshot or redirect never counts.</p>
         </div>
       </div>
