@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { pool } from "./db.js";
+import { createFiberInvoice, getFiberInvoice } from "./fiber.js";
 
 type IncomingMessage = {
   id?: string;
@@ -116,6 +117,56 @@ async function handleMessage(sender: string, message: IncomingMessage) {
     [sender],
   );
   const contact = contactResult.rows[0];
+
+
+  const merchantAction = /^(accept|decline)\s+([0-9a-f-]{36})$/i.exec(text);
+  if (merchantAction && contact.role === "merchant") {
+    const decision = merchantAction[1].toLowerCase() === "accept" ? "ACCEPTED" : "DECLINED";
+    const request = await pool.query("UPDATE alkebu_booking_requests SET status = $1, updated_at = now() WHERE id = $2 AND merchant_phone = $3 AND status = 'REQUESTED' RETURNING buyer_phone, listing_id", [decision, merchantAction[2], sender]);
+    if (!request.rowCount) return sendText(sender, "That booking request was not found or is no longer awaiting your response.");
+    const item = await pool.query("SELECT title FROM alkebu_listings WHERE id = $1", [request.rows[0].listing_id]);
+    await sendText(request.rows[0].buyer_phone, decision === "ACCEPTED" ? "Good news! The merchant accepted your request for *" + item.rows[0].title + "*. Reply *pay " + merchantAction[2] + "* to create your Fiber invoice." : "The merchant could not accept your request for *" + item.rows[0].title + "*. No payment was taken.");
+    return sendText(sender, "Booking request " + decision.toLowerCase() + ".");
+  }
+  const payAction = /^pay\s+([0-9a-f-]{36})$/i.exec(text);
+  if (payAction && contact.role === "buyer") {
+    const request = await pool.query("SELECT b.id, b.status, b.amount_shannons, b.payment_hash, b.invoice_reference, b.invoice_expires_at, l.title FROM alkebu_booking_requests b JOIN alkebu_listings l ON l.id = b.listing_id WHERE b.id = $1 AND b.buyer_phone = $2", [payAction[1], sender]);
+    if (!request.rowCount) return sendText(sender, "I could not find that booking request.");
+    const item = request.rows[0];
+    if (item.status !== "ACCEPTED") return sendText(sender, "The merchant must accept the booking before payment can begin.");
+    if (!item.amount_shannons || BigInt(item.amount_shannons) <= 0n) return sendText(sender, "This listing has no valid CKB price. Please contact the merchant.");
+    if (item.payment_hash && item.invoice_reference) return sendText(sender, "Your Fiber invoice is ready:\n" + item.invoice_reference + "\nPayment hash: " + item.payment_hash + "\nAmount: " + item.amount_shannons + " shannons.\nReply *check " + item.id + "* to verify payment.");
+    try {
+      const invoice = await createFiberInvoice({ amountShannons: BigInt(item.amount_shannons), description: "ALKEBU booking " + item.id, expirySeconds: 900 });
+      const expiresAt = new Date(Date.now() + 900_000);
+      await pool.query("UPDATE alkebu_booking_requests SET payment_hash = $1, invoice_reference = $2, invoice_expires_at = $3, status = 'AWAITING_PAYMENT', updated_at = now() WHERE id = $4 AND status = 'ACCEPTED'", [invoice.paymentHash, invoice.invoiceAddress, expiresAt, item.id]);
+      return sendText(sender, "Your Fiber invoice for *" + item.title + "* is ready.\n\n" + invoice.invoiceAddress + "\n\nAmount: " + invoice.amountShannons + " shannons (CKB).\nExpires: " + expiresAt.toISOString() + "\n\nAfter paying, reply *check " + item.id + "*. ALKEBU confirms only after verifying payment with Fiber.");
+    } catch (error) {
+      return sendText(sender, "I could not create a Fiber invoice because the configured Fiber node is unavailable. No payment was taken. Please try again later.");
+    }
+  }
+  const checkAction = /^check\s+([0-9a-f-]{36})$/i.exec(text);
+  if (checkAction && contact.role === "buyer") {
+    const request = await pool.query("SELECT b.id, b.status, b.payment_hash, b.invoice_reference, b.amount_shannons, l.title, b.merchant_phone FROM alkebu_booking_requests b JOIN alkebu_listings l ON l.id = b.listing_id WHERE b.id = $1 AND b.buyer_phone = $2", [checkAction[1], sender]);
+    if (!request.rowCount || !request.rows[0].payment_hash) return sendText(sender, "I could not find a Fiber invoice for that booking.");
+    const item = request.rows[0];
+    try {
+      const receipt = await getFiberInvoice(item.payment_hash);
+      const invoice = receipt.invoice as any;
+      const expectedAmount = "0x" + BigInt(item.amount_shannons).toString(16);
+      const invoiceHash = invoice?.data?.paymentHash ?? invoice?.data?.payment_hash;
+      if (typeof invoiceHash !== "string" || invoiceHash.toLowerCase() !== item.payment_hash.toLowerCase() || receipt.invoiceAddress !== item.invoice_reference) return sendText(sender, "Fiber invoice verification did not match this booking. Please contact ALKEBU support.");
+      if (receipt.status === "Paid") {
+        if (String(invoice?.amount).toLowerCase() !== expectedAmount.toLowerCase() || invoice?.currency !== "Fibt") return sendText(sender, "Fiber reported a payment, but its amount or asset did not match. The booking has not been marked paid.");
+        await pool.query("UPDATE alkebu_booking_requests SET status = 'PAID', updated_at = now() WHERE id = $1 AND status = 'AWAITING_PAYMENT'", [item.id]);
+        await sendText(item.merchant_phone, "Fiber payment verified for *" + item.title + "*. Booking " + item.id + " is paid.");
+        return sendText(sender, "Fiber payment verified! Your booking for *" + item.title + "* is now marked PAID.");
+      }
+      return sendText(sender, "Fiber currently reports this invoice as *" + receipt.status + "*. Your booking is not marked paid. Try *check " + item.id + "* again later.");
+    } catch (error) {
+      return sendText(sender, "I could not reach Fiber to verify this invoice. Your booking is not marked paid. Please try again.");
+    }
+  }
 
   if (message.location?.latitude != null && message.location.longitude != null) {
     await pool.query(
