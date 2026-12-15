@@ -93,7 +93,7 @@ async function handleMessage(sender: string, message: IncomingMessage) {
     ?? message.interactive?.button_reply?.id ?? message.interactive?.list_reply?.id ?? "";
   const command = normalize(text);
   const contactResult = await pool.query(
-    "INSERT INTO whatsapp_contacts (phone_e164) VALUES ($1) ON CONFLICT (phone_e164) DO UPDATE SET last_seen_at = now() RETURNING role, state, display_name",
+    "INSERT INTO whatsapp_contacts (phone_e164) VALUES ($1) ON CONFLICT (phone_e164) DO UPDATE SET last_seen_at = now() RETURNING role, state, display_name, latitude, longitude",
     [sender],
   );
   const contact = contactResult.rows[0];
@@ -159,8 +159,8 @@ async function handleMessage(sender: string, message: IncomingMessage) {
   if (command === "browse" || command === "shops" || command === "services" || command === "rides") {
     const kind = command === "rides" ? "ride" : command === "services" ? "service" : null;
     const result = await pool.query(
-      "SELECT title, description, price_display, kind, location_label FROM alkebu_listings WHERE is_active = true AND ($1::text IS NULL OR kind = $1) ORDER BY created_at DESC LIMIT 8",
-      [kind],
+      "SELECT title, description, price_display, kind, location_label, CASE WHEN $2::float8 IS NOT NULL AND latitude IS NOT NULL AND longitude IS NOT NULL THEN 6371 * acos(LEAST(1, GREATEST(-1, sin(radians($2)) * sin(radians(latitude)) + cos(radians($2)) * cos(radians(latitude)) * cos(radians(longitude) - radians($3))))) ELSE NULL END AS distance_km FROM alkebu_listings WHERE is_active = true AND ($1::text IS NULL OR kind = $1) ORDER BY CASE WHEN $2::float8 IS NOT NULL AND latitude IS NOT NULL AND longitude IS NOT NULL THEN 0 ELSE 1 END, distance_km NULLS LAST, created_at DESC LIMIT 8",
+      [kind, contact.latitude ?? null, contact.longitude ?? null],
     );
     if (!result.rowCount) return sendText(sender, "I don't have published listings in that category yet. Tell me what you're looking for and I'll help you refine the request. Merchants can join by sending *Merchant*.");
     const lines = result.rows.map((item: any, index: number) => `${index + 1}. *${item.title}* — ${item.price_display ?? "Contact for price"}\n   ${item.description ?? ""}${item.location_label ? "\n   📍 " + item.location_label : ""}`);
