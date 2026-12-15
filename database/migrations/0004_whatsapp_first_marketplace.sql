@@ -43,3 +43,5 @@ CREATE TABLE IF NOT EXISTS alkebu_listings (
 );
 CREATE INDEX IF NOT EXISTS alkebu_listings_active_kind_idx ON alkebu_listings(kind, created_at DESC) WHERE is_active = true;
 CREATE INDEX IF NOT EXISTS alkebu_listings_search_idx ON alkebu_listings USING GIN (to_tsvector('simple', coalesce(title,'') || ' ' || coalesce(description,'')));
+
+CREATE TABLE IF NOT EXISTS whatsapp_dev_outbox (id BIGSERIAL PRIMARY KEY, recipient_phone TEXT NOT NULL, message_text TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now());
