@@ -2,64 +2,68 @@
 
 **Commerce Without Borders.**
 
-ALKEBU is a global, AI-powered conversational commerce platform. It helps customers discover products, place orders, and pay through familiar messaging experiences, with Fiber Network payments as a first-class payment rail.
+ALKEBU is a WhatsApp-first global commerce assistant. Buyers discover products, services, shops and rides through conversation. Merchants onboard and manage their offerings through WhatsApp. Location sharing helps surface nearby options while international discovery remains available.
 
-> Status: interactive product demo and early MVP foundation. The hosted judge sandbox uses sample products and creates demo-only orders. It does not initiate or claim real Fiber payments. The ALKEBU Fiber SDK adapter has been verified locally against a Fiber Testnet node for node-info, invoice creation, and invoice lookup. Channel opening and payment settlement remain unverified.
+**Fiber Network is the only payment method in this MVP.** Checkout must create a Fiber invoice and verify payment with the configured Fiber node before an order is marked paid. No alternative payment provider is enabled.
 
-## Try the judge demo
+> Status: WhatsApp webhook and conversational onboarding foundation are being implemented. The hosted web demo remains a demonstration, not a live WhatsApp commerce service. A live bot requires Meta WhatsApp Cloud API credentials, a verified webhook subscription, database migrations and a reachable trusted Fiber node.
 
-**[Open the live ALKEBU demo](https://alkebu-demo.onrender.com/demo)** · [Visit the landing page](https://alkebu-demo.onrender.com)
+## Product experience
 
-Choose **Try the live demo**, or visit `/demo` directly.
+- A person messages the ALKEBU WhatsApp number and chooses Merchant or Buyer.
+- Merchants register their business or professional identity, share location, and publish products, services or rides.
+- Buyers browse listings, share location for nearby discovery, or describe what they need to the ALKEBU Assistant.
+- Product photos and WhatsApp location messages are accepted by the bot foundation.
+- Fiber Network is the only payment rail. A payment is confirmed only by backend verification against Fiber.
 
-1. Browse the Northstar Market sample catalogue.
-2. Search or filter products; try the assistant prompts.
-3. Add products and adjust quantities in your cart.
-4. Continue to checkout and enter sample details.
-5. Create a sandbox order and inspect its demo-only payment status.
+## WhatsApp API setup
 
-The demo is deliberately transparent: no real charge is made and no Fiber settlement is claimed.
+Configure these environment variables on the API service:
 
-## Fiber integration verification
+- `WHATSAPP_API_VERSION`
+- `WHATSAPP_PHONE_NUMBER_ID`
+- `WHATSAPP_ACCESS_TOKEN`
+- `WHATSAPP_WEBHOOK_VERIFY_TOKEN`
+- `WHATSAPP_APP_SECRET`
 
-The ALKEBU API adapter in `apps/api/src/fiber.ts` has been exercised against a local Fiber v0.10.1 CKB Testnet node:
+Set the Meta webhook callback URL to `https://YOUR_API_HOST/api/v1/whatsapp/webhook`, subscribe to the `messages` field, and use the same verify token. Keep the app secret and access token private.
 
-- SDK node-info request succeeded.
-- ALKEBU created a real Testnet invoice; Fiber returned a `fibt` invoice address and payment hash.
-- ALKEBU retrieved that invoice and Fiber reported `Open`.
+Apply the SQL migration in `database/migrations/0004_whatsapp_first_marketplace.sql` to the PostgreSQL database before enabling the webhook.
 
-A channel was not opened and no payment was settled. The test wallet balance was zero for the Fiber node's reported funding lock argument, and the available CLI keystore account did not match that lock argument. See [Fiber integration and test notes](docs/FIBER_PAYMENTS.md) for the verified commands, deployment boundary, and next steps.
+### Local conversation simulator
 
-## Product direction
+With `NODE_ENV=development` and the API database configured, send a simulated WhatsApp text event to `POST /api/v1/whatsapp/dev/message`:
 
-- WhatsApp-first customer and merchant conversations.
-- A shared commerce core for stores, catalogues, carts, orders, and inventory.
-- Fiber payment checkout with server-side verification before an order is marked paid.
-- A lightweight web experience for merchant operations and secure checkout.
-- International by design: no country, currency, merchant category, or asset is hardcoded into the domain model.
+```json
+{"phone":"+254700000001","text":"hello"}
+```
+
+The endpoint returns ALKEBU's reply without contacting Meta. It also accepts `location` (latitude/longitude/name/address) and `imageMediaId` payloads to exercise those conversation branches. This route is registered only in development or test mode. It is not available in production.
+
+## Fiber payments
+
+Fiber is the only supported payment method. The API must connect to a trusted private Fiber node on CKB Testnet. Never expose a local Fiber RPC port publicly. An order must not be marked paid based on screenshots, customer claims or client-side state. Verify invoice identity, amount, asset and paid state server-side.
+
+The ALKEBU Fiber SDK adapter has previously been tested locally for node-info, invoice creation and invoice lookup. Channel opening and settlement remain unverified; no successful settlement is claimed.
+
+## Web demo
+
+[Open the ALKEBU demo](https://alkebu-demo.onrender.com/demo) · [Visit the landing page](https://alkebu-demo.onrender.com)
+
+The website is the public introduction and demonstration surface. WhatsApp is the intended primary customer and merchant experience.
 
 ## Repository layout
 
 ```text
-apps/
-  api/       Fastify API
-  web/       Next.js web app and interactive judge demo
-packages/
-  shared/    Shared domain types and validation
-database/
-  schema.sql
-docs/
-  ARCHITECTURE.md
-  FIBER_PAYMENTS.md
+apps/api/       Fastify API, WhatsApp webhook and Fiber integration
+apps/web/       Next.js public website and demo
+database/       PostgreSQL schema and migrations
+packages/       Shared domain types
 ```
 
-## Requirements
+## Local development
 
-- Node.js 22
-- npm
-- PostgreSQL 16+ for the persistent commerce API
-
-## Getting started
+Requirements: Node.js 22, npm and PostgreSQL 16+.
 
 ```bash
 npm install
@@ -67,22 +71,4 @@ cp .env.example .env
 npm run dev
 ```
 
-Then open `http://localhost:3000/demo`.
-
-Configure credentials locally; never commit real secrets. For local Fiber adapter checks, see [docs/FIBER_PAYMENTS.md](docs/FIBER_PAYMENTS.md).
-
-## MVP sequence
-
-1. Interactive judge sandbox with catalogue, cart, and demo order.
-2. Commerce API and persistent inventory/order lifecycle.
-3. Fiber Testnet invoice creation and authoritative payment verification.
-4. WhatsApp Cloud API webhook and messaging adapter.
-5. Merchant workspace, end-to-end tests, and hosted demo.
-
-## Payment safety
-
-An order is never considered paid because a customer shares a screenshot or a client-side page says so. The backend must verify the payment against the configured Fiber integration, including invoice reference, amount, asset, recipient, and final payment state. Webhook/event processing must be idempotent. Never store customer private keys.
-
-## License
-
-MIT
+Never commit real credentials or customer private keys.

@@ -8,8 +8,18 @@ import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
 import { pool } from "./db.js";
 import { registerCheckoutRoutes } from "./checkout.js";
 import { checkFiberNode, createFiberInvoice, getFiberInvoice } from "./fiber.js";
+import { registerWhatsAppRoutes } from "./whatsapp.js";
 
 const app = Fastify({ logger: true });
+
+// Preserve the exact request bytes so Meta webhook signatures can be verified.
+declare module "fastify" { interface FastifyRequest { rawBody?: Buffer } }
+app.removeContentTypeParser("application/json");
+app.addContentTypeParser("application/json", { parseAs: "buffer" }, (request, body, done) => {
+  request.rawBody = body as Buffer;
+  try { done(null, JSON.parse((body as Buffer).toString("utf8"))); }
+  catch (error) { done(error as Error, undefined); }
+});
 const jwtSecret = process.env.JWT_SECRET;
 const otpSecret = process.env.AUTH_OTP_SECRET;
 
@@ -123,7 +133,7 @@ app.get("/api/v1", async () => ({
   tagline: "Commerce Without Borders.",
   version: "0.1.0",
   status: "foundation",
-  capabilities: ["whatsapp-auth", "stores", "catalogue", "orders", "fiber-payments"],
+  capabilities: ["whatsapp-conversations", "merchant-and-buyer-onboarding", "location-discovery", "catalogue", "orders", "fiber-only-payments"],
 }));
 
 const authRequestSchema = z.object({ phone: phoneSchema });
@@ -390,6 +400,7 @@ function requestFiberLog(error: unknown) {
 }
 
 await registerCheckoutRoutes(app);
+await registerWhatsAppRoutes(app);
 
 const port = Number(process.env.API_PORT ?? process.env.PORT ?? 4000);
 const host = process.env.HOST ?? "0.0.0.0";
