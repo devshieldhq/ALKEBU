@@ -163,7 +163,7 @@ export default function Home() {
         <div>
           <a className="lp-brand" href="#top" aria-label="ALKEBU home"><img src="/brand/alkebu-logo-dark.svg" alt="ALKEBU" /></a>
           <nav className="lp-links"><a href="#how">How it works</a><a href="#design">Design</a><a href="#status">Status</a></nav>
-          <a className="lp-btn pri sm" href="#interactive-demo">Try the demo ↗</a>
+          <a className="lp-btn pri sm" href="/demo">Try the demo ↗</a>
         </div>
       </header>
 
@@ -173,13 +173,13 @@ export default function Home() {
           <h1>Great commerce starts with a <em>conversation.</em></h1>
           <p className="lp-sub">Customers discover, order and pay inside the chats they already use. Merchants run the shop with plain messages. Fiber is the payment rail.</p>
           <div className="lp-actions">
-            <a className="lp-btn pri" href="#interactive-demo">Launch the sandbox shop ↗</a>
+            <a className="lp-btn pri" href="/demo">Launch the sandbox shop ↗</a>
             <a className="lp-btn" href="/merchant">Merchant sign-in</a>
           </div>
           <p className="lp-note">The chat on the right is a scripted preview with sample data. It makes no real orders and no real payments.</p>
         </div>
 
-        <div className="lp-demo" id="interactive-demo">
+        <div className="lp-demo">
           <div className="lp-tabs" role="tablist" aria-label="Preview as">
             {(["customer", "merchant"] as View[]).map((v) => (
               <button key={v} role="tab" aria-selected={view === v} className={view === v ? "on" : ""} onClick={() => reset(v)}>{v === "customer" ? "Customer view" : "Merchant view"}</button>
@@ -245,7 +245,7 @@ export default function Home() {
 
       <section className="lp-cta lp-rv">
         <div><h2>Take ALKEBU for a spin.</h2><p>Browse a sample shop, build a cart and place a sandbox order.</p></div>
-        <a className="lp-btn pri" href="#interactive-demo">Launch interactive demo ↗</a>
+        <a className="lp-btn pri" href="/demo">Launch interactive demo ↗</a>
       </section>
 
       <footer className="lp-foot"><a className="lp-brand" href="#top" aria-label="ALKEBU home"><img src="/brand/alkebu-logo-dark.svg" alt="ALKEBU" /></a><span>Commerce Without Borders.</span><span>Fiber Testnet only. Not for real funds.</span></footer>
