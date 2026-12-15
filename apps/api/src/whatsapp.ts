@@ -227,7 +227,7 @@ async function handleMessage(sender: string, message: IncomingMessage) {
   }
 
 
-  if (contact.state === "buyer_selected_listing" && contact.role === "buyer") {
+  if (contact.state === "buyer_selected_listing" && contact.role === "buyer" && !["browse", "shops", "services", "rides", "help", "location"].includes(command)) {
     const selected = await pool.query("SELECT id, title, kind, price_display FROM alkebu_listings WHERE is_active = true AND title ILIKE $1 ORDER BY created_at DESC LIMIT 1", [text]);
     if (!selected.rowCount) return sendText(sender, "I could not match that listing. Reply with its exact name, or send *browse*.");
     await pool.query("UPDATE whatsapp_contacts SET selected_listing_id = $2, state = 'buyer_confirm_listing' WHERE phone_e164 = $1", [sender, selected.rows[0].id]);
