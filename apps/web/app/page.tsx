@@ -163,7 +163,7 @@ export default function Home() {
         <div>
           <a className="lp-brand" href="#top" aria-label="ALKEBU home"><img src="/brand/alkebu-logo-dark.svg" alt="ALKEBU" /></a>
           <nav className="lp-links"><a href="#how">How it works</a><a href="#design">Design</a><a href="#status">Status</a></nav>
-          <a className="lp-btn pri sm" href="https://alkebu-demo.onrender.com/demo">Try the demo ↗</a>
+          <a className="lp-btn pri sm" href="/simulator">Try the simulator ↗</a>
         </div>
       </header>
 
@@ -244,8 +244,8 @@ export default function Home() {
       </section>
 
       <section className="lp-cta lp-rv">
-        <div><h2>Take ALKEBU for a spin.</h2><p>Browse a sample shop, build a cart and place a sandbox order.</p></div>
-        <a className="lp-btn pri" href="https://alkebu-demo.onrender.com/demo">Launch interactive demo ↗</a>
+        <div><h2>Take ALKEBU for a spin.</h2><p>Try the buyer and merchant conversations, discover offers and request a booking.</p></div>
+        <a className="lp-btn pri" href="/simulator">Launch public simulator ↗</a>
       </section>
 
       <footer className="lp-foot"><a className="lp-brand" href="#top" aria-label="ALKEBU home"><img src="/brand/alkebu-logo-dark.svg" alt="ALKEBU" /></a><span>Commerce Without Borders.</span><span>Fiber Testnet only. Not for real funds.</span></footer>
