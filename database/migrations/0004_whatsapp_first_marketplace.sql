@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS whatsapp_contacts (
   draft_listing_kind TEXT CHECK (draft_listing_kind IN ('product','service','ride')),
   draft_listing_title TEXT,
   draft_listing_description TEXT,
+  draft_service_area TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   last_seen_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
