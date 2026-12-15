@@ -1,78 +1,254 @@
 "use client";
 
-const steps = [
-  { number: "01", title: "Discover", copy: "Find products and ask questions in the conversations you already use." },
-  { number: "02", title: "Order", copy: "Build a cart, confirm the details, and place an order without friction." },
-  { number: "03", title: "Pay", copy: "Complete checkout with Fiber-powered payments and verified settlement." },
+import { useEffect, useRef, useState } from "react";
+import "./landing.css";
+
+const PRODUCTS = [
+  { id: "bottle", name: "Everyday Carry Bottle", price: 24, emoji: "🥤", stock: 18 },
+  { id: "phones", name: "Studio Wireless Headphones", price: 89, emoji: "🎧", stock: 7 },
+  { id: "coffee", name: "Organic Coffee Blend", price: 16, emoji: "☕", stock: 32 },
 ];
+const usd = (n: number) => \`\${n.toFixed(2)} USD\`;
+const find = (id: string) => PRODUCTS.find((p) => p.id === id)!;
+
+type View = "customer" | "merchant";
+type Stage = "shop" | "confirm" | "invoice" | "paid";
+type Msg = { who: "bot" | "me"; kind: "text" | "products" | "cart" | "confirm" | "invoice" | "step"; lines?: string[]; code?: string; total?: number };
+
+const t = (...lines: string[]): Msg => ({ who: "bot", kind: "text", lines });
+const START: Record<View, Msg[]> = {
+  customer: [t("Hi! Welcome to Northstar Market. Tap a suggestion below or type a message.")],
+  merchant: [t("Merchant assistant ready. Ask about sales, stock or orders. All figures here are sample data.")],
+};
+const INTENTS: Record<View, Array<[RegExp, string]>> = {
+  customer: [[/product|show|catalog|menu|buy/i, "browse"], [/cart|basket/i, "cart"], [/order|checkout|pay/i, "checkout"]],
+  merchant: [[/sale|revenue|today/i, "sales"], [/stock|inventory|low/i, "stock"], [/unpaid|pending|owe/i, "unpaid"]],
+};
 
 export default function Home() {
+  const [view, setView] = useState<View>("customer");
+  const [msgs, setMsgs] = useState<Msg[]>(START.customer);
+  const [cart, setCart] = useState<Record<string, number>>({});
+  const [stage, setStage] = useState<Stage>("shop");
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [input, setInput] = useState("");
+  const chat = useRef<HTMLDivElement>(null);
+  const timers = useRef<number[]>([]);
+
+  const count = Object.values(cart).reduce((a, b) => a + b, 0);
+  const total = Object.entries(cart).reduce((s, [id, q]) => s + find(id).price * q, 0);
+
+  useEffect(() => { chat.current?.scrollTo({ top: chat.current.scrollHeight }); }, [msgs, busy]);
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+
+  useEffect(() => {
+    const root = document.querySelector(".lp");
+    root?.classList.add("lp-js");
+    const io = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && (e.target.classList.add("in"), io.unobserve(e.target))), { threshold: 0.15 });
+    document.querySelectorAll(".lp-rv").forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, []);
+
+  function bot(list: Msg[], delay = 600) {
+    setBusy(true);
+    list.forEach((m, i) =>
+      timers.current.push(window.setTimeout(() => {
+        setMsgs((c) => [...c, m]);
+        if (i === list.length - 1) setBusy(false);
+      }, delay * (i + 1))),
+    );
+  }
+  const me = (text: string) => setMsgs((c) => [...c, { who: "me", kind: "text", lines: [text] }]);
+
+  function reset(v: View) {
+    timers.current.forEach(clearTimeout);
+    timers.current = [];
+    setView(v); setMsgs(START[v]); setCart({}); setStage("shop"); setCode(""); setBusy(false); setInput("");
+  }
+
+  function go(intent: string) {
+    if (busy) return;
+    if (intent.startsWith("add:")) {
+      const p = find(intent.slice(4));
+      const next = (cart[p.id] ?? 0) + 1;
+      me(\`Add \${p.name}\`);
+      if (next > p.stock) return bot([t(\`Only \${p.stock} in stock.\`)]);
+      setCart({ ...cart, [p.id]: next });
+      return bot([t(\`Added \${p.name}. Anything else?\`)]);
+    }
+    switch (intent) {
+      case "browse": me("Show me your products"); return bot([t("Here is what is in stock today:"), { who: "bot", kind: "products" }]);
+      case "cart": me("What is in my cart?"); return bot([count ? { who: "bot", kind: "cart" } : t("Your cart is empty. Add something first.")]);
+      case "checkout":
+        me("I would like to order");
+        if (!count) return bot([t("Your cart is empty. Add something first.")]);
+        setStage("confirm");
+        return bot([{ who: "bot", kind: "confirm" }]);
+      case "confirm": {
+        const c = "ALK-" + Math.random().toString(36).slice(2, 6).toUpperCase();
+        me("Confirm order"); setCode(c); setStage("invoice");
+        return bot([t(\`Order \${c} placed.\`), { who: "bot", kind: "invoice", code: c, total }]);
+      }
+      case "cancel": me("Not yet"); setStage("shop"); return bot([t("No problem. Nothing was ordered.")]);
+      case "simulate":
+        setStage("paid");
+        return bot(
+          ["Fiber node reports the invoice as paid", "Backend checks amount, asset and recipient", "Order marked paid and stock updated", "Receipt sent to you"].map((s) => ({ who: "bot" as const, kind: "step" as const, lines: [s] })),
+          750,
+        );
+      case "track": me("Where is my order?"); return bot([t(\`Order \${code} is paid and being prepared. (Sample status)\`)]);
+      case "reset": return reset("customer");
+      case "sales": me("Show today's sales"); return bot([t("Today (sample data): 7 paid orders, 412.00 USD.", "2 orders are waiting for payment.")]);
+      case "stock": me("Which products are almost out of stock?"); return bot([t("Low stock (sample data):", "Studio Wireless Headphones: 2 left", "Everyday Carry Bottle: 3 left")]);
+      case "unpaid": me("Show unpaid orders"); return bot([t("Unpaid (sample data):", "ALK-4M9X, 58.00 USD, invoice open", "ALK-R2TK, 16.00 USD, invoice open")]);
+    }
+  }
+
+  function send(e: React.FormEvent) {
+    e.preventDefault();
+    const text = input.trim();
+    if (!text || busy) return;
+    setInput("");
+    const hit = INTENTS[view].find(([re]) => re.test(text));
+    if (hit && !(hit[1] === "checkout" && stage !== "shop")) return go(hit[1]);
+    me(text);
+    bot([t(view === "customer" ? "In this preview I understand: products, cart, order." : "In this preview I understand: sales, stock, unpaid.")]);
+  }
+
+  const chips: Array<[string, string]> =
+    view === "merchant" ? [["Today's sales", "sales"], ["Low stock", "stock"], ["Unpaid orders", "unpaid"]]
+    : stage === "confirm" ? [["Confirm order", "confirm"], ["Not yet", "cancel"]]
+    : stage === "invoice" ? [["Simulate: payment arrives", "simulate"]]
+    : stage === "paid" ? [["Track my order", "track"], ["Start over", "reset"]]
+    : [["Show products", "browse"], ["View cart", "cart"], ["Checkout", "checkout"]];
+
+  function render(m: Msg, i: number) {
+    const cls = \`lp-b \${m.who}\`;
+    if (m.kind === "text") return <div key={i} className={cls}>{m.lines!.map((l, j) => <p key={j}>{l}</p>)}</div>;
+    if (m.kind === "step") return <div key={i} className={cls}><p>✓ {m.lines![0]}</p></div>;
+    if (m.kind === "products")
+      return (
+        <div key={i} className={\`\${cls} wide\`}>
+          {PRODUCTS.map((p) => (
+            <div className="lp-row" key={p.id}>
+              <span>{p.emoji}</span><div><b>{p.name}</b><small>{usd(p.price)} · {p.stock} in stock</small></div>
+              <button className="lp-add" disabled={busy} onClick={() => go("add:" + p.id)}>Add</button>
+            </div>
+          ))}
+        </div>
+      );
+    if (m.kind === "cart" || m.kind === "confirm")
+      return (
+        <div key={i} className={\`\${cls} wide\`}>
+          <p><b>{m.kind === "confirm" ? "Please confirm your order:" : "Your cart"}</b></p>
+          {Object.entries(cart).map(([id, q]) => <p key={id}>{q} × {find(id).name}: {usd(find(id).price * q)}</p>)}
+          <p><b>Total: {usd(total)}</b></p>
+        </div>
+      );
+    return (
+      <div key={i} className={\`\${cls} wide\`}>
+        <div className="lp-inv">
+          <p><b>Order {m.code}</b> · {usd(m.total ?? 0)}</p>
+          <span className={\`lp-pill\${stage === "paid" ? " ok" : ""}\`}>{stage === "paid" ? "PAID (SIMULATED)" : "AWAITING PAYMENT"}</span>
+          <p className="lp-fine">Preview only: no real invoice or payment exists. In the live flow an order becomes paid only after the backend verifies the invoice with the Fiber node. A screenshot or redirect never counts.</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <main>
-      <nav className="nav">
-        <a className="brand" href="#"><span className="brand-mark">A</span> ALKEBU</a>
-        <span className="nav-note">COMMERCE WITHOUT BORDERS</span>
-      </nav>
-      <section className="hero">
-        <div className="eyebrow"><span className="pulse" /> THE NEXT INTERFACE FOR COMMERCE</div>
-        <h1>Great commerce<br />starts with a <em>conversation.</em></h1>
-        <p className="hero-copy">Discover, order, and pay from the conversations you already have. One global commerce layer, connected by Fiber.</p>
-        <div className="hero-actions">
-          <a className="primary-button" href="/demo">Try the live demo <span>↗</span></a>
-          <a className="secondary-button" href="#how-it-works">Explore the experience</a>
+    <main className="lp">
+      <header className="lp-nav">
+        <div>
+          <a className="lp-brand" href="#top"><span className="lp-mark">A</span>ALKEBU</a>
+          <nav className="lp-links"><a href="#how">How it works</a><a href="#design">Design</a><a href="#status">Status</a></nav>
+          <a className="lp-btn pri sm" href="/demo">Try the demo ↗</a>
         </div>
-        <div className="orbit orbit-one" /><div className="orbit orbit-two" />
-        <div className="hero-glow" />
-        <div className="chat-card">
-          <div className="chat-top"><span className="shop-avatar">N</span><div><b>Northstar Market</b><small>Business account · Online</small></div><span className="dots">•••</span></div>
-          <div className="chat-body">
-            <div className="bubble incoming">Hey! What can I get for you today?</div>
-            <div className="bubble outgoing">I need something for dinner.</div>
-            <div className="bubble incoming">I've got you. Here are a few favourites.</div>
-            <div className="product-mini"><div className="product-art">🥑</div><div><b>Market fresh bundle</b><small>Curated for tonight</small><strong>12.00 USD</strong></div><span>＋</span></div>
-            <div className="typing"><i /><i /><i /></div>
+      </header>
+
+      <section className="lp-hero" id="top">
+        <div>
+          <div className="lp-eyebrow"><i />THE NEXT INTERFACE FOR COMMERCE</div>
+          <h1>Great commerce starts with a <em>conversation.</em></h1>
+          <p className="lp-sub">Customers discover, order and pay inside the chats they already use. Merchants run the shop with plain messages. Fiber is the payment rail.</p>
+          <div className="lp-actions">
+            <a className="lp-btn pri" href="/demo">Launch the sandbox shop ↗</a>
+            <a className="lp-btn" href="/merchant">Merchant sign-in</a>
           </div>
-          <div className="chat-input">Message Northstar Market <span>➤</span></div>
+          <p className="lp-note">The chat on the right is a scripted preview with sample data. It makes no real orders and no real payments.</p>
         </div>
-        <div className="floating-tag tag-top">✦ AI-assisted shopping</div>
-        <div className="floating-tag tag-bottom"><span className="secure-dot" /> Fiber payment layer</div>
+
+        <div className="lp-demo">
+          <div className="lp-tabs" role="tablist" aria-label="Preview as">
+            {(["customer", "merchant"] as View[]).map((v) => (
+              <button key={v} role="tab" aria-selected={view === v} className={view === v ? "on" : ""} onClick={() => reset(v)}>{v === "customer" ? "Customer view" : "Merchant view"}</button>
+            ))}
+          </div>
+          <div className="lp-phone">
+            <div className="lp-head">
+              <span className="lp-av">{view === "customer" ? "N" : "M"}</span>
+              <div><b>{view === "customer" ? "Northstar Market" : "Store assistant"}</b><small>{view === "customer" ? "Business account" : "Staff only"}</small></div>
+              <span className="lp-tag">PREVIEW</span>
+            </div>
+            <div className="lp-chat" ref={chat} aria-live="polite">
+              {msgs.map(render)}
+              {busy && <div className="lp-typing" aria-label="Typing"><i /><i /><i /></div>}
+            </div>
+            <div className="lp-chips">
+              {chips.map(([label, intent]) => <button key={intent} className="lp-chip" disabled={busy} onClick={() => go(intent)}>{label}</button>)}
+            </div>
+            <form className="lp-form" onSubmit={send}>
+              <input value={input} onChange={(e) => setInput(e.target.value)} placeholder="Type a message" aria-label="Message" maxLength={120} />
+              <button aria-label="Send">➤</button>
+            </form>
+          </div>
+        </div>
       </section>
-      <section className="proof">
-        <div><strong>01</strong><span>Conversation-first</span></div>
-        <div><strong>∞</strong><span>Built for global commerce</span></div>
-        <div><strong>↗</strong><span>Fiber-connected payments</span></div>
+
+      <section className="lp-sec" id="how">
+        <div className="lp-kick lp-rv">A NEW WAY TO BUY</div>
+        <h2 className="lp-rv">From hello to <em>order confirmed.</em></h2>
+        <div className="lp-g3">
+          {[["01", "Discover", "Browse the catalogue, search and ask questions in natural language."],
+            ["02", "Order", "Build a cart, review the exact total and confirm with a tap. Nothing is placed without it."],
+            ["03", "Pay", "Receive a Fiber invoice. The order is marked paid only after the backend verifies it."]].map(([n, h, p]) => (
+            <article className="lp-card lp-rv" key={n}><span>{n}</span><h3>{h}</h3><p>{p}</p></article>
+          ))}
+        </div>
       </section>
-      <section className="how" id="how-it-works">
-        <div className="section-kicker">A NEW WAY TO BUY</div>
-        <h2>From hello to<br /><em>order confirmed.</em></h2>
-        <div className="steps">{steps.map((step) => <article className="step" key={step.number}><span>{step.number}</span><h3>{step.title}</h3><p>{step.copy}</p></article>)}</div>
+
+      <section className="lp-sec" id="design">
+        <div className="lp-kick lp-rv">HOW IT IS DESIGNED</div>
+        <h2 className="lp-rv">AI that acts, <em>software that verifies.</em></h2>
+        <div className="lp-g3">
+          {[["Verified payments", "Prices, stock and payment state come from the database and the Fiber node, never from the AI or the browser."],
+            ["Tools, not guesses", "The assistant calls validated actions. Sensitive ones wait for an explicit confirmation."],
+            ["Not tied to one place", "Currencies, languages and payment assets are configuration. Messaging channels plug into one core."]].map(([h, p]) => (
+            <article className="lp-card lp-rv" key={h}><h3>{h}</h3><p>{p}</p></article>
+          ))}
+        </div>
       </section>
-      <section className="demo-callout"><div><span>DON'T JUST TAKE OUR WORD FOR IT</span><h2>Take ALKEBU for a spin.</h2><p>Browse a sample shop, build your cart, and place a sandbox order.</p></div><a href="/demo">Launch interactive demo ↗</a></section>
-      <footer><a className="brand" href="#"><span className="brand-mark">A</span> ALKEBU</a><span>Commerce Without Borders.</span><span>Built for everywhere.</span></footer>
-      <style jsx>{`
-        .nav{height:82px;max-width:1200px;margin:auto;padding:0 32px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);position:relative;z-index:2}
-        .brand{font:700 19px 'Space Grotesk';letter-spacing:.04em;display:flex;align-items:center;gap:10px}.brand-mark{width:30px;height:30px;display:grid;place-items:center;background:var(--accent);color:#10170c;border-radius:9px;font-size:18px}
-        .nav-note,.nav-link{font-size:10px;letter-spacing:.16em;color:var(--muted)}.nav-link{border:1px solid var(--line);padding:11px 15px;border-radius:30px;letter-spacing:.02em;color:var(--text);font-size:12px}
-        .hero{min-height:690px;max-width:1200px;margin:auto;padding:105px 32px 80px;position:relative;overflow:hidden}
-        .eyebrow,.section-kicker{font-size:10px;letter-spacing:.2em;color:var(--accent);font-weight:700;display:flex;align-items:center;gap:10px}.pulse{width:7px;height:7px;background:var(--accent);border-radius:50%;box-shadow:0 0 15px var(--accent)}
-        h1,h2{font:600 clamp(48px,6.5vw,78px)/1.04 'Space Grotesk';letter-spacing:-.065em;margin:25px 0 20px;position:relative;z-index:1}h1 em,h2 em{font-style:normal;color:var(--accent)}
-        .hero-copy{max-width:475px;color:#a5afbf;line-height:1.8;font-size:15px;position:relative;z-index:1}.hero-actions{display:flex;gap:12px;margin-top:30px;position:relative;z-index:1}
-        .primary-button,.secondary-button{padding:14px 19px;border-radius:8px;font-size:12px;font-weight:700}.primary-button{background:var(--accent);color:#11190c}.primary-button span{margin-left:14px}.secondary-button{border:1px solid var(--line)}
-        .hero-glow{position:absolute;width:470px;height:470px;right:95px;top:105px;background:radial-gradient(circle,rgba(139,239,87,.15),transparent 68%);filter:blur(12px)}
-        .orbit{position:absolute;border:1px solid rgba(167,243,107,.13);border-radius:50%;right:50px;top:110px;width:530px;height:530px}.orbit-two{right:105px;top:165px;width:420px;height:420px;border-style:dashed;opacity:.55}
-        .chat-card{position:absolute;right:105px;top:145px;width:320px;background:#f5f7f2;color:#182019;border-radius:18px;box-shadow:0 35px 100px #0009;transform:rotate(3deg);z-index:1;overflow:hidden}
-        .chat-top{height:68px;padding:12px 15px;display:flex;align-items:center;gap:10px;border-bottom:1px solid #e6e9e1}.shop-avatar{width:36px;height:36px;background:#1c3321;color:#b8f58d;border-radius:50%;display:grid;place-items:center;font-weight:700}.chat-top b,.chat-top small,.product-mini b,.product-mini small,.product-mini strong{display:block}.chat-top b{font-size:12px}.chat-top small{font-size:9px;color:#768073;margin-top:3px}.dots{margin-left:auto;color:#71806e}
-        .chat-body{padding:16px;background:#e9eee4;min-height:310px}.bubble{padding:10px 12px;border-radius:11px;font-size:10px;line-height:1.5;max-width:85%;margin-bottom:10px}.incoming{background:white;border-bottom-left-radius:3px}.outgoing{background:#d2f7b8;margin-left:auto;border-bottom-right-radius:3px}
-        .product-mini{background:white;border-radius:10px;padding:9px;display:flex;align-items:center;gap:9px;margin:8px 0 12px}.product-art{width:45px;height:45px;background:#f0f5e9;border-radius:7px;display:grid;place-items:center;font-size:24px}.product-mini b{font-size:10px}.product-mini small{font-size:9px;color:#829080;margin:3px 0}.product-mini strong{font-size:10px;color:#3b7730}.product-mini>span{margin-left:auto;color:#57913b}.typing{display:flex;gap:4px;padding:6px 9px}.typing i{width:5px;height:5px;background:#aab4a5;border-radius:50%}
-        .chat-input{height:45px;margin:0 12px;display:flex;align-items:center;justify-content:space-between;font-size:9px;color:#8a9387}.chat-input span{background:#5b9e3c;color:white;border-radius:50%;width:23px;height:23px;display:grid;place-items:center}
-        .floating-tag{position:absolute;background:#151d27;border:1px solid #344239;padding:11px 14px;border-radius:8px;font-size:10px;box-shadow:0 10px 30px #0005;z-index:2}.tag-top{right:15px;top:175px;color:var(--accent)}.tag-bottom{right:35px;bottom:100px;color:#c4cfbf}.secure-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--accent);margin-right:7px}
-        .proof{border-top:1px solid var(--line);border-bottom:1px solid var(--line);max-width:1200px;margin:auto;padding:25px 32px;display:flex;justify-content:space-between}.proof div{display:flex;align-items:center;gap:13px}.proof strong{font:600 22px 'Space Grotesk';color:var(--accent)}.proof span{font-size:11px;color:var(--muted)}
-        .how{max-width:1200px;margin:auto;padding:105px 32px 80px}.how h2{font-size:55px;margin:20px 0 55px}.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}.step{border:1px solid var(--line);background:linear-gradient(145deg,#121a25,#0c111a);border-radius:12px;padding:26px;min-height:180px}.step>span{font-size:10px;color:var(--accent);letter-spacing:.12em}.step h3{font:600 23px 'Space Grotesk';margin:28px 0 8px}.step p{color:var(--muted);font-size:12px;line-height:1.7;margin:0}
-        .demo-callout{max-width:1136px;margin:0 auto 90px;padding:28px 30px;border:1px solid #ffffff18;border-radius:13px;background:linear-gradient(110deg,#14211a,#111723);display:flex;align-items:center;justify-content:space-between;gap:20px}.demo-callout span{font-size:9px;letter-spacing:.16em;color:var(--accent)}.demo-callout h2{font-size:27px;margin:10px 0 5px}.demo-callout p{font-size:11px;color:var(--muted);margin:0}.demo-callout>a{background:var(--accent);color:#14200e;padding:13px 17px;border-radius:7px;font-size:11px;font-weight:700;white-space:nowrap}
-        footer{max-width:1200px;margin:auto;border-top:1px solid var(--line);padding:25px 32px;display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-size:10px}
-        @media(max-width:850px){.hero{padding-top:75px;min-height:980px}.chat-card{top:530px;right:calc(50% - 160px)}.orbit{top:500px;right:calc(50% - 265px)}.orbit-two{top:555px;right:calc(50% - 210px)}.hero-glow{top:500px;right:calc(50% - 235px)}.tag-top{top:525px;right:5%}.tag-bottom{bottom:55px;right:5%}.proof{gap:20px;flex-wrap:wrap}.steps{grid-template-columns:1fr}.nav-note{display:none}.demo-callout{margin:0 22px 60px;align-items:flex-start;flex-direction:column}}
-        @media(max-width:520px){.nav{padding:0 18px}.hero,.how{padding-left:20px;padding-right:20px}.hero{min-height:970px}.hero-copy{font-size:14px}.hero-actions{flex-wrap:wrap}.chat-card{top:540px}.orbit{top:510px}.orbit-two{top:565px}.hero-glow{top:510px}.proof{padding:22px 20px}.proof div{width:100%}.how{padding-top:75px;padding-bottom:65px}footer{padding:22px 20px;gap:12px;flex-wrap:wrap}footer span:last-child{display:none}}
-      `}</style>
+
+      <section className="lp-sec" id="status">
+        <div className="lp-kick lp-rv">WHERE IT STANDS</div>
+        <h2 className="lp-rv">Honest about <em>what works today.</em></h2>
+        <div className="lp-g3">
+          <article className="lp-card live lp-rv"><span>VERIFIED</span><h3>Fiber Testnet</h3>
+            <ul><li>Node info request</li><li>Real Testnet invoice creation</li><li>Invoice lookup, status reported as Open</li></ul></article>
+          <article className="lp-card lp-rv"><span>SANDBOX</span><h3>Interactive demo</h3>
+            <ul><li>Sample catalogue and cart</li><li>Demo-only orders</li><li>No real charge, no settlement claimed</li></ul></article>
+          <article className="lp-card lp-rv"><span>IN PROGRESS</span><h3>Next</h3>
+            <ul><li>Channel opening and settlement on Testnet</li><li>Live messaging channel</li><li>Merchant operations by message</li></ul></article>
+        </div>
+      </section>
+
+      <section className="lp-cta lp-rv">
+        <div><h2>Take ALKEBU for a spin.</h2><p>Browse a sample shop, build a cart and place a sandbox order.</p></div>
+        <a className="lp-btn pri" href="/demo">Launch interactive demo ↗</a>
+      </section>
+
+      <footer className="lp-foot"><a className="lp-brand" href="#top"><span className="lp-mark">A</span>ALKEBU</a><span>Commerce Without Borders.</span><span>Fiber Testnet only. Not for real funds.</span></footer>
     </main>
   );
 }
