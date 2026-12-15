@@ -8,6 +8,9 @@ CREATE TABLE IF NOT EXISTS whatsapp_contacts (
   longitude DOUBLE PRECISION,
   location_label TEXT,
   pending_image_media_id TEXT,
+  draft_listing_kind TEXT CHECK (draft_listing_kind IN ('product','service','ride')),
+  draft_listing_title TEXT,
+  draft_listing_description TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   last_seen_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
