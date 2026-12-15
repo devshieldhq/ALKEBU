@@ -4,7 +4,7 @@
 
 ALKEBU is a global, AI-powered conversational commerce platform. It helps customers discover products, place orders, and pay through familiar messaging experiences, with Fiber Network payments as a first-class payment rail.
 
-> Status: interactive product demo and early MVP foundation. The judge sandbox uses sample products and creates local demo orders only. It does not initiate or claim real Fiber payments.
+> Status: interactive product demo and early MVP foundation. The hosted judge sandbox uses sample products and creates demo-only orders. It does not initiate or claim real Fiber payments. The ALKEBU Fiber SDK adapter has been verified locally against a Fiber Testnet node for node-info, invoice creation, and invoice lookup. Channel opening and payment settlement remain unverified.
 
 ## Try the judge demo
 
@@ -18,7 +18,17 @@ Choose **Try the live demo**, or visit `/demo` directly.
 4. Continue to checkout and enter sample details.
 5. Create a sandbox order and inspect its demo-only payment status.
 
-The demo is deliberately transparent: no real charge is made and no Fiber settlement is claimed. Real Fiber testnet invoice creation and server-side payment verification are separate integration work.
+The demo is deliberately transparent: no real charge is made and no Fiber settlement is claimed.
+
+## Fiber integration verification
+
+The ALKEBU API adapter in `apps/api/src/fiber.ts` has been exercised against a local Fiber v0.10.1 CKB Testnet node:
+
+- SDK node-info request succeeded.
+- ALKEBU created a real Testnet invoice; Fiber returned a `fibt` invoice address and payment hash.
+- ALKEBU retrieved that invoice and Fiber reported `Open`.
+
+A channel was not opened and no payment was settled. The test wallet balance was zero for the Fiber node's reported funding lock argument, and the available CLI keystore account did not match that lock argument. See [Fiber integration and test notes](docs/FIBER_PAYMENTS.md) for the verified commands, deployment boundary, and next steps.
 
 ## Product direction
 
@@ -34,7 +44,7 @@ The demo is deliberately transparent: no real charge is made and no Fiber settle
 apps/
   api/       Fastify API
   web/       Next.js web app and interactive judge demo
-  packages/
+packages/
   shared/    Shared domain types and validation
 database/
   schema.sql
@@ -45,9 +55,9 @@ docs/
 
 ## Requirements
 
-- Node.js 20+
-- npm 10+
-- PostgreSQL 16+ (for the persistent commerce API as it is implemented)
+- Node.js 22
+- npm
+- PostgreSQL 16+ for the persistent commerce API
 
 ## Getting started
 
@@ -59,7 +69,7 @@ npm run dev
 
 Then open `http://localhost:3000/demo`.
 
-Configure credentials locally; never commit real secrets.
+Configure credentials locally; never commit real secrets. For local Fiber adapter checks, see [docs/FIBER_PAYMENTS.md](docs/FIBER_PAYMENTS.md).
 
 ## MVP sequence
 
