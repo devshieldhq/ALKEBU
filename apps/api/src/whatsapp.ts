@@ -169,12 +169,35 @@ async function handleMessage(sender: string, message: IncomingMessage) {
 
   if (contact.role === "merchant") {
     if (command === "list") {
-      await pool.query("UPDATE whatsapp_contacts SET state = 'listing_title' WHERE phone_e164 = $1", [sender]);
-      return sendText(sender, "Let's publish an offering. Is it a *product*, *service* or *ride*? Then send its name.");
+      await pool.query("UPDATE whatsapp_contacts SET state = 'listing_kind' WHERE phone_e164 = $1", [sender]);
+      return sendText(sender, "Let's publish an offering. Is it a *product*, *service* or *ride*?");
+    }
+    if (contact.state === "listing_kind") {
+      const kind = command.replace(/[^a-z]/g, "");
+      if (!["product", "service", "ride"].includes(kind)) return sendText(sender, "Choose one: *product*, *service* or *ride*.");
+      await pool.query("UPDATE whatsapp_contacts SET draft_listing_kind = $2, state = 'listing_title' WHERE phone_e164 = $1", [sender, kind]);
+      return sendText(sender, "What is the name of this " + kind + "?");
     }
     if (contact.state === "listing_title") {
-      await pool.query("UPDATE whatsapp_contacts SET state = 'merchant_home' WHERE phone_e164 = $1", [sender]);
-      return sendText(sender, "I have your listing name. The full listing editor (category, description, Fiber price, images and availability) is being connected. For now, send *help* or *location*.");
+      if (text.length < 2 || text.length > 120) return sendText(sender, "Please send a name between 2 and 120 characters.");
+      await pool.query("UPDATE whatsapp_contacts SET draft_listing_title = $2, state = 'listing_description' WHERE phone_e164 = $1", [sender, text]);
+      return sendText(sender, "Describe it in a few words. Include what customers should know.");
+    }
+    if (contact.state === "listing_description") {
+      await pool.query("UPDATE whatsapp_contacts SET draft_listing_description = $2, state = 'listing_price' WHERE phone_e164 = $1", [sender, text.slice(0, 1000)]);
+      return sendText(sender, "What is your price in *CKB*? Send a number, for example *2.5*. Fiber Network is ALKEBU's only payment method.");
+    }
+    if (contact.state === "listing_price") {
+      const match = /^(\\d{1,10})(?:\\.(\\d{1,8}))?$/.exec(text);
+      if (!match) return sendText(sender, "Enter a valid CKB amount, for example *2.5* or *0.25*.");
+      const shannons = (BigInt(match[1]) * 100_000_000n + BigInt((match[2] ?? "").padEnd(8, "0") || "0")).toString();
+      if (BigInt(shannons) <= 0n) return sendText(sender, "Price must be greater than zero CKB.");
+      const saved = await pool.query(
+        "INSERT INTO alkebu_listings (merchant_phone, kind, title, description, price_display, price_shannons, image_media_id, latitude, longitude, location_label) SELECT phone_e164, draft_listing_kind, draft_listing_title, draft_listing_description, $2, $3, pending_image_media_id, latitude, longitude, location_label FROM whatsapp_contacts WHERE phone_e164 = $1 RETURNING title, kind",
+        [sender, text + " CKB", shannons],
+      );
+      await pool.query("UPDATE whatsapp_contacts SET state = 'merchant_home', draft_listing_kind = NULL, draft_listing_title = NULL, draft_listing_description = NULL, pending_image_media_id = NULL WHERE phone_e164 = $1", [sender]);
+      return sendText(sender, "Published *" + saved.rows[0].title + "* as a " + saved.rows[0].kind + "! 🎉\\nPrice: " + text + " CKB\\nPayment method: Fiber Network only.\\n\\nSend *list* to add another offering or *location* to share your business location.");
     }
     return sendText(sender, "Welcome back! Send *list* to add an offering, *location* to share your location, or *help* for commands.");
   }
