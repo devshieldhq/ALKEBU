@@ -61,7 +61,7 @@ export async function registerWhatsAppRoutes(app: FastifyInstance) {
     app.post("/api/v1/whatsapp/dev/message", async (request, reply) => {
       if (!pool) return reply.code(503).send({ error: "Database is not configured" });
       const body = request.body as { phone?: string; text?: string; location?: { latitude: number; longitude: number; name?: string; address?: string }; imageMediaId?: string };
-      if (!body?.phone || !/^\\+?[1-9]\\d{7,14}$/.test(body.phone) || !body.text?.trim() && !body.location && !body.imageMediaId) return reply.code(400).send({ error: "Provide a valid phone and text." });
+      if (!body?.phone || !/^\\+?[1-9]\\d{7,14}$/.test(body.phone) || !body.text?.trim() && !body.location && !body.imageMediaId) return reply.code(400).send({ error: "Provide a valid phone and text, location or imageMediaId." });
       const sender = phone(body.phone);
       const before = await pool.query("SELECT COALESCE(MAX(id), 0) AS last_id FROM whatsapp_dev_outbox");
       const message: IncomingMessage = body.location ? { id: "dev-" + Date.now(), from: sender.replace(/^\\+/, ""), type: "location", location: body.location } : body.imageMediaId ? { id: "dev-" + Date.now(), from: sender.replace(/^\\+/, ""), type: "image", image: { id: body.imageMediaId } } : { id: "dev-" + Date.now(), from: sender.replace(/^\\+/, ""), type: "text", text: { body: body.text } };
