@@ -226,6 +226,31 @@ async function handleMessage(sender: string, message: IncomingMessage) {
       : "Buyer actions:\n• *browse* — discover available listings\n• *location* — share your location\n• Ask me naturally for a product, service, shop or ride.");
   }
 
+
+  if (contact.state === "buyer_selected_listing" && contact.role === "buyer") {
+    const selected = await pool.query("SELECT id, title, kind, price_display FROM alkebu_listings WHERE is_active = true AND title ILIKE $1 ORDER BY created_at DESC LIMIT 1", [text]);
+    if (!selected.rowCount) return sendText(sender, "I could not match that listing. Reply with its exact name, or send *browse*.");
+    await pool.query("UPDATE whatsapp_contacts SET selected_listing_id = $2, state = 'buyer_confirm_listing' WHERE phone_e164 = $1", [sender, selected.rows[0].id]);
+    return sendText(sender, "You selected *" + selected.rows[0].title + "* (" + selected.rows[0].kind + ") for " + (selected.rows[0].price_display ?? "a price to be confirmed") + ".\nReply *book* to send a booking request, or *cancel*.");
+  }
+  if (contact.state === "buyer_confirm_listing" && contact.role === "buyer") {
+    if (command === "cancel") {
+      await pool.query("UPDATE whatsapp_contacts SET selected_listing_id = NULL, state = 'buyer_home' WHERE phone_e164 = $1", [sender]);
+      return sendText(sender, "Selection cancelled. Send *browse* or tell me what you need.");
+    }
+    if (["book", "buy", "confirm"].includes(command)) {
+      const listing = await pool.query("SELECT id, merchant_phone, title, kind, price_display, price_shannons FROM alkebu_listings WHERE id = (SELECT selected_listing_id FROM whatsapp_contacts WHERE phone_e164 = $1) AND is_active = true", [sender]);
+      if (!listing.rowCount) return sendText(sender, "That listing is no longer available. Send *browse* to see current options.");
+      const item = listing.rows[0];
+      const booking = await pool.query("INSERT INTO alkebu_booking_requests (listing_id, buyer_phone, merchant_phone, status, amount_shannons) VALUES ($1, $2, $3, 'REQUESTED', $4) RETURNING id", [item.id, sender, item.merchant_phone, item.price_shannons]);
+      await pool.query("UPDATE whatsapp_contacts SET selected_listing_id = NULL, state = 'buyer_home' WHERE phone_e164 = $1", [sender]);
+      await sendText(sender, "Your request for *" + item.title + "* has been sent to the merchant. This is a booking request, not a completed purchase. The merchant must confirm availability before Fiber payment.");
+      await sendText(item.merchant_phone, "New ALKEBU booking request.\n" + item.title + "\nBuyer: " + sender + "\nRequest ID: " + booking.rows[0].id + "\nReply *accept " + booking.rows[0].id + "* or *decline " + booking.rows[0].id + "*.");
+      return;
+    }
+    return sendText(sender, "Reply *book* to send this request or *cancel* to choose something else.");
+  }
+
   if (command === "browse" || command === "shops" || command === "services" || command === "rides") {
     const kind = command === "rides" ? "ride" : command === "services" ? "service" : null;
     const result = await pool.query(
@@ -234,7 +259,8 @@ async function handleMessage(sender: string, message: IncomingMessage) {
     );
     if (!result.rowCount) return sendText(sender, "I don't have published listings in that category yet. Tell me what you're looking for and I'll help you refine the request. Merchants can join by sending *Merchant*.");
     const lines = result.rows.map((item: any, index: number) => `${index + 1}. *${item.title}* — ${item.price_display ?? "Contact for price"}\n   ${item.description ?? ""}${item.location_label ? "\n   📍 " + item.location_label : ""}`);
-    return sendText(sender, "Here are some ALKEBU listings:\n\n" + lines.join("\n\n") + "\n\nReply with what interests you to continue.");
+    await pool.query("UPDATE whatsapp_contacts SET state = 'buyer_selected_listing' WHERE phone_e164 = $1", [sender]);
+    return sendText(sender, "Here are some ALKEBU listings:\n\n" + lines.join("\n\n") + "\n\nReply with the exact listing name to view it and request a booking.");
   }
 
   if (contact.role === "merchant") {
