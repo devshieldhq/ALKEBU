@@ -44,4 +44,22 @@ CREATE TABLE IF NOT EXISTS alkebu_listings (
 CREATE INDEX IF NOT EXISTS alkebu_listings_active_kind_idx ON alkebu_listings(kind, created_at DESC) WHERE is_active = true;
 CREATE INDEX IF NOT EXISTS alkebu_listings_search_idx ON alkebu_listings USING GIN (to_tsvector('simple', coalesce(title,'') || ' ' || coalesce(description,'')));
 
+
+ALTER TABLE whatsapp_contacts ADD COLUMN IF NOT EXISTS selected_listing_id UUID REFERENCES alkebu_listings(id);
+
+CREATE TABLE IF NOT EXISTS alkebu_booking_requests (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  listing_id UUID NOT NULL REFERENCES alkebu_listings(id),
+  buyer_phone TEXT NOT NULL REFERENCES whatsapp_contacts(phone_e164),
+  merchant_phone TEXT NOT NULL REFERENCES whatsapp_contacts(phone_e164),
+  status TEXT NOT NULL DEFAULT 'REQUESTED' CHECK (status IN ('REQUESTED','ACCEPTED','DECLINED','CANCELLED','AWAITING_PAYMENT','PAID','COMPLETED')),
+  amount_shannons BIGINT CHECK (amount_shannons IS NULL OR amount_shannons > 0),
+  invoice_reference TEXT UNIQUE,
+  payment_hash TEXT UNIQUE,
+  invoice_expires_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS alkebu_booking_requests_merchant_idx ON alkebu_booking_requests(merchant_phone, status, created_at DESC);
+
 CREATE TABLE IF NOT EXISTS whatsapp_dev_outbox (id BIGSERIAL PRIMARY KEY, recipient_phone TEXT NOT NULL, message_text TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now());
