@@ -93,7 +93,7 @@ export default function FiberSandboxPage() {
     <main className="fiber-sandbox">
       <header className="fs-nav">
         <a href="/" className="fs-brand"><span>A</span> ALKEBU</a>
-        <div><a href="/demo">Open simulated demo</a><a href="/">Back to home</a></div>
+        <div><a href="/marketplace">Explore marketplace</a><a href="/demo">Open simulated demo</a><a href="/">Back to home</a></div>
       </header>
       <section className="fs-hero">
         <p className="fs-kicker">LIVE FIBER TESTNET · SANDBOX</p>
