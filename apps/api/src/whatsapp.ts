@@ -23,7 +23,13 @@ const config = () => ({
 
 async function sendText(to: string, body: string) {
   const { version, phoneNumberId, token } = config();
-  if (!version || !phoneNumberId || !token) throw new Error("WhatsApp Cloud API is not configured");
+  if (!version || !phoneNumberId || !token) {
+    if (process.env.NODE_ENV !== "production" && pool) {
+      await pool.query("INSERT INTO whatsapp_dev_outbox (recipient_phone, message_text) VALUES ($1, $2)", [to, body]);
+      return;
+    }
+    throw new Error("WhatsApp Cloud API is not configured");
+  }
   const response = await fetch(`https://graph.facebook.com/${version}/${phoneNumberId}/messages`, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
@@ -51,6 +57,18 @@ export async function registerWhatsAppRoutes(app: FastifyInstance) {
     return reply.code(403).send("Webhook verification failed");
   });
 
+  if (process.env.NODE_ENV !== "production") {
+    app.post("/api/v1/whatsapp/dev/message", async (request, reply) => {
+      if (!pool) return reply.code(503).send({ error: "Database is not configured" });
+      const body = request.body as { phone?: string; text?: string };
+      if (!body?.phone || !/^\\+?[1-9]\\d{7,14}$/.test(body.phone) || typeof body.text !== "string" || !body.text.trim()) return reply.code(400).send({ error: "Provide a valid phone and text." });
+      const sender = phone(body.phone);
+      const before = await pool.query("SELECT COALESCE(MAX(id), 0) AS last_id FROM whatsapp_dev_outbox");
+      await handleMessage(sender, { id: "dev-" + Date.now(), from: sender.replace(/^\\+/, ""), type: "text", text: { body: body.text } });
+      const outbox = await pool.query("SELECT message_text FROM whatsapp_dev_outbox WHERE id > $1 ORDER BY id", [before.rows[0].last_id]);
+      return { phone: sender, replies: outbox.rows.map((row: { message_text: string }) => row.message_text) };
+    });
+  }
   app.post("/api/v1/whatsapp/webhook", { config: { rateLimit: { max: 300, timeWindow: "1 minute" } } }, async (request, reply) => {
     const appSecret = process.env.WHATSAPP_APP_SECRET;
     const rawBody = (request as typeof request & { rawBody?: Buffer }).rawBody;
