@@ -133,7 +133,7 @@ async function handleMessage(sender: string, message: IncomingMessage) {
     const request = await pool.query("SELECT b.id, b.status, b.amount_shannons, b.payment_hash, b.invoice_reference, b.invoice_expires_at, l.title FROM alkebu_booking_requests b JOIN alkebu_listings l ON l.id = b.listing_id WHERE b.id = $1 AND b.buyer_phone = $2", [payAction[1], sender]);
     if (!request.rowCount) return sendText(sender, "I could not find that booking request.");
     const item = request.rows[0];
-    if (item.status !== "ACCEPTED") return sendText(sender, "The merchant must accept the booking before payment can begin.");
+    if (item.status !== "ACCEPTED" && item.status !== "AWAITING_PAYMENT") return sendText(sender, "The merchant must accept the booking before payment can begin.");
     if (!item.amount_shannons || BigInt(item.amount_shannons) <= 0n) return sendText(sender, "This listing has no valid CKB price. Please contact the merchant.");
     if (item.payment_hash && item.invoice_reference) return sendText(sender, "Your Fiber invoice is ready:\n" + item.invoice_reference + "\nPayment hash: " + item.payment_hash + "\nAmount: " + item.amount_shannons + " shannons.\nReply *check " + item.id + "* to verify payment.");
     try {
