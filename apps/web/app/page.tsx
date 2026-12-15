@@ -161,7 +161,7 @@ export default function Home() {
     <main className="lp">
       <header className="lp-nav">
         <div>
-          <a className="lp-brand" href="#top"><span className="lp-mark">A</span>ALKEBU</a>
+          <a className="lp-brand" href="#top" aria-label="ALKEBU home"><img src="/brand/alkebu-logo-dark.svg" alt="ALKEBU" /></a>
           <nav className="lp-links"><a href="#how">How it works</a><a href="#design">Design</a><a href="#status">Status</a></nav>
           <a className="lp-btn pri sm" href="/demo">Try the demo ↗</a>
         </div>
@@ -248,7 +248,7 @@ export default function Home() {
         <a className="lp-btn pri" href="/demo">Launch interactive demo ↗</a>
       </section>
 
-      <footer className="lp-foot"><a className="lp-brand" href="#top"><span className="lp-mark">A</span>ALKEBU</a><span>Commerce Without Borders.</span><span>Fiber Testnet only. Not for real funds.</span></footer>
+      <footer className="lp-foot"><a className="lp-brand" href="#top" aria-label="ALKEBU home"><img src="/brand/alkebu-logo-dark.svg" alt="ALKEBU" /></a><span>Commerce Without Borders.</span><span>Fiber Testnet only. Not for real funds.</span></footer>
     </main>
   );
 }
