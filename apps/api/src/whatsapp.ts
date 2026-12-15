@@ -254,11 +254,11 @@ async function handleMessage(sender: string, message: IncomingMessage) {
   if (command === "browse" || command === "shops" || command === "services" || command === "rides") {
     const kind = command === "rides" ? "ride" : command === "services" ? "service" : null;
     const result = await pool.query(
-      "SELECT title, description, price_display, kind, location_label, CASE WHEN $2::float8 IS NOT NULL AND latitude IS NOT NULL AND longitude IS NOT NULL THEN 6371 * acos(LEAST(1, GREATEST(-1, sin(radians($2)) * sin(radians(latitude)) + cos(radians($2)) * cos(radians(latitude)) * cos(radians(longitude) - radians($3))))) ELSE NULL END AS distance_km FROM alkebu_listings WHERE is_active = true AND ($1::text IS NULL OR kind = $1) ORDER BY CASE WHEN $2::float8 IS NOT NULL AND latitude IS NOT NULL AND longitude IS NOT NULL THEN 0 ELSE 1 END, distance_km NULLS LAST, created_at DESC LIMIT 8",
+      "SELECT title, description, price_display, kind, location_label, service_area, CASE WHEN $2::float8 IS NOT NULL AND latitude IS NOT NULL AND longitude IS NOT NULL THEN 6371 * acos(LEAST(1, GREATEST(-1, sin(radians($2)) * sin(radians(latitude)) + cos(radians($2)) * cos(radians(latitude)) * cos(radians(longitude) - radians($3))))) ELSE NULL END AS distance_km FROM alkebu_listings WHERE is_active = true AND ($1::text IS NULL OR kind = $1) ORDER BY CASE WHEN $2::float8 IS NOT NULL AND latitude IS NOT NULL AND longitude IS NOT NULL THEN 0 ELSE 1 END, distance_km NULLS LAST, created_at DESC LIMIT 8",
       [kind, contact.latitude ?? null, contact.longitude ?? null],
     );
     if (!result.rowCount) return sendText(sender, "I don't have published listings in that category yet. Tell me what you're looking for and I'll help you refine the request. Merchants can join by sending *Merchant*.");
-    const lines = result.rows.map((item: any, index: number) => `${index + 1}. *${item.title}* — ${item.price_display ?? "Contact for price"}\n   ${item.description ?? ""}${item.location_label ? "\n   📍 " + item.location_label : ""}`);
+    const lines = result.rows.map((item: any, index: number) => `${index + 1}. *${item.title}* — ${item.price_display ?? "Contact for price"}\n   ${item.description ?? ""}${item.location_label ? "\n   📍 " + item.location_label : ""}${item.service_area ? "\n   🌍 Serves: " + item.service_area : ""}${item.distance_km != null ? "\n   📏 " + Number(item.distance_km).toFixed(1) + " km away" : ""}`);
     await pool.query("UPDATE whatsapp_contacts SET state = 'buyer_selected_listing' WHERE phone_e164 = $1", [sender]);
     return sendText(sender, "Here are some ALKEBU listings:\n\n" + lines.join("\n\n") + "\n\nReply with the exact listing name to view it and request a booking.");
   }
@@ -280,7 +280,12 @@ async function handleMessage(sender: string, message: IncomingMessage) {
       return sendText(sender, "Describe it in a few words. Include what customers should know.");
     }
     if (contact.state === "listing_description") {
-      await pool.query("UPDATE whatsapp_contacts SET draft_listing_description = $2, state = 'listing_price' WHERE phone_e164 = $1", [sender, text.slice(0, 1000)]);
+      await pool.query("UPDATE whatsapp_contacts SET draft_listing_description = $2, state = 'listing_service_area' WHERE phone_e164 = $1", [sender, text.slice(0, 1000)]);
+      return sendText(sender, "Where do you serve or deliver? Send a city and country, a region, or *Worldwide*. Reply *skip* if this does not apply.");
+    }
+    if (contact.state === "listing_service_area") {
+      const serviceArea = command === "skip" ? null : text.trim().slice(0, 160);
+      await pool.query("UPDATE whatsapp_contacts SET draft_service_area = $2, state = 'listing_price' WHERE phone_e164 = $1", [sender, serviceArea]);
       return sendText(sender, "What is your price in *CKB*? Send a number, for example *2.5*. Fiber Network is ALKEBU's only payment method.");
     }
     if (contact.state === "listing_price") {
@@ -289,10 +294,10 @@ async function handleMessage(sender: string, message: IncomingMessage) {
       const shannons = (BigInt(match[1]) * 100_000_000n + BigInt((match[2] ?? "").padEnd(8, "0") || "0")).toString();
       if (BigInt(shannons) <= 0n) return sendText(sender, "Price must be greater than zero CKB.");
       const saved = await pool.query(
-        "INSERT INTO alkebu_listings (merchant_phone, kind, title, description, price_display, price_shannons, image_media_id, latitude, longitude, location_label) SELECT phone_e164, draft_listing_kind, draft_listing_title, draft_listing_description, $2, $3, pending_image_media_id, latitude, longitude, location_label FROM whatsapp_contacts WHERE phone_e164 = $1 RETURNING title, kind",
+        "INSERT INTO alkebu_listings (merchant_phone, kind, title, description, service_area, price_display, price_shannons, image_media_id, latitude, longitude, location_label) SELECT phone_e164, draft_listing_kind, draft_listing_title, draft_listing_description, draft_service_area, $2, $3, pending_image_media_id, latitude, longitude, location_label FROM whatsapp_contacts WHERE phone_e164 = $1 RETURNING title, kind, service_area",
         [sender, text + " CKB", shannons],
       );
-      await pool.query("UPDATE whatsapp_contacts SET state = 'merchant_home', draft_listing_kind = NULL, draft_listing_title = NULL, draft_listing_description = NULL, pending_image_media_id = NULL WHERE phone_e164 = $1", [sender]);
+      await pool.query("UPDATE whatsapp_contacts SET state = 'merchant_home', draft_listing_kind = NULL, draft_listing_title = NULL, draft_listing_description = NULL, draft_service_area = NULL, pending_image_media_id = NULL WHERE phone_e164 = $1", [sender]);
       return sendText(sender, "Published *" + saved.rows[0].title + "* as a " + saved.rows[0].kind + "! 🎉\nPrice: " + text + " CKB\nPayment method: Fiber Network only.\n\nSend *list* to add another offering or *location* to share your business location.");
     }
     return sendText(sender, "Welcome back! Send *list* to add an offering, *location* to share your location, or *help* for commands.");
