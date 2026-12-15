@@ -1,109 +1,256 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import "./landing.css";
 
-const products = [
-  { id: "p1", name: "Everyday Carry Bottle", category: "Lifestyle", price: 24, currency: "USD", emoji: "🥤", description: "Insulated stainless steel. Keeps drinks cold for hours.", stock: 18 },
-  { id: "p2", name: "Studio Wireless Headphones", category: "Technology", price: 89, currency: "USD", emoji: "🎧", description: "Comfort-fit audio with clear calls and long battery life.", stock: 7 },
-  { id: "p3", name: "Organic Coffee Blend", category: "Food", price: 16, currency: "USD", emoji: "☕", description: "A balanced medium roast for slow mornings.", stock: 32 },
-  { id: "p4", name: "Canvas Weekender", category: "Lifestyle", price: 58, currency: "USD", emoji: "👜", description: "A durable carry-all for short trips and everyday use.", stock: 11 },
+/* Sample catalogue, same shape as /demo. Prices are sample data. */
+const PRODUCTS = [
+  { id: "bottle", name: "Everyday Carry Bottle", price: 24, emoji: "🥤", stock: 18 },
+  { id: "phones", name: "Studio Wireless Headphones", price: 89, emoji: "🎧", stock: 7 },
+  { id: "coffee", name: "Organic Coffee Blend", price: 16, emoji: "☕", stock: 32 },
 ];
+const usd = (n: number) => `${n.toFixed(2)} USD`;
+const find = (id: string) => PRODUCTS.find((p) => p.id === id)!;
 
-type CartLine = { id: string; quantity: number };
-const money = (amount: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(amount);
+type View = "customer" | "merchant";
+type Stage = "shop" | "confirm" | "invoice" | "paid";
+type Msg = { who: "bot" | "me"; kind: "text" | "products" | "cart" | "confirm" | "invoice" | "step"; lines?: string[]; code?: string; total?: number; done?: boolean };
 
-export default function DemoPage() {
-  const [cart, setCart] = useState<CartLine[]>([]);
-  const [query, setQuery] = useState("");
-  const [message, setMessage] = useState("");
-  const [notice, setNotice] = useState("Welcome! Ask me for a product, or explore the collection.");
-  const [step, setStep] = useState<"shop" | "checkout" | "confirmed">("shop");
-  const [customer, setCustomer] = useState({ name: "", email: "" });
-  const [orderId, setOrderId] = useState("");
-  const [category, setCategory] = useState("All");
+const t = (...lines: string[]): Msg => ({ who: "bot", kind: "text", lines });
+const START: Record<View, Msg[]> = {
+  customer: [t("Hi! Welcome to Northstar Market. Tap a suggestion below or type a message.")],
+  merchant: [t("Merchant assistant ready. Ask about sales, stock or orders. All figures here are sample data.")],
+};
+const INTENTS: Record<View, Array<[RegExp, string]>> = {
+  customer: [[/product|show|catalog|menu|buy/i, "browse"], [/cart|basket/i, "cart"], [/order|checkout|pay/i, "checkout"]],
+  merchant: [[/sale|revenue|today/i, "sales"], [/stock|inventory|low/i, "stock"], [/unpaid|pending|owe/i, "unpaid"]],
+};
 
-  const categories = ["All", ...Array.from(new Set(products.map((p) => p.category)))];
-  const filtered = useMemo(() => products.filter((p) =>
-    (category === "All" || p.category === category) &&
-    (p.name + " " + p.description + " " + p.category).toLowerCase().includes(query.toLowerCase())
-  ), [category, query]);
-  const count = cart.reduce((sum, line) => sum + line.quantity, 0);
-  const total = cart.reduce((sum, line) => sum + products.find((p) => p.id === line.id)!.price * line.quantity, 0);
+export default function Home() {
+  const [view, setView] = useState<View>("customer");
+  const [msgs, setMsgs] = useState<Msg[]>(START.customer);
+  const [cart, setCart] = useState<Record<string, number>>({});
+  const [stage, setStage] = useState<Stage>("shop");
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [input, setInput] = useState("");
+  const chat = useRef<HTMLDivElement>(null);
+  const timers = useRef<number[]>([]);
 
-  function add(id: string) {
-    setCart((current) => {
-      const found = current.find((line) => line.id === id);
-      return found ? current.map((line) => line.id === id ? { ...line, quantity: line.quantity + 1 } : line) : [...current, { id, quantity: 1 }];
-    });
-    setNotice("Added to your cart. Want anything else?");
+  const count = Object.values(cart).reduce((a, b) => a + b, 0);
+  const total = Object.entries(cart).reduce((s, [id, q]) => s + find(id).price * q, 0);
+
+  useEffect(() => { chat.current?.scrollTo({ top: chat.current.scrollHeight }); }, [msgs, busy]);
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+
+  // Scroll-reveal. The hidden state only applies once JS has added .lp-js.
+  useEffect(() => {
+    const root = document.querySelector(".lp");
+    root?.classList.add("lp-js");
+    const io = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && (e.target.classList.add("in"), io.unobserve(e.target))), { threshold: 0.15 });
+    document.querySelectorAll(".lp-rv").forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, []);
+
+  function bot(list: Msg[], delay = 600) {
+    setBusy(true);
+    list.forEach((m, i) =>
+      timers.current.push(window.setTimeout(() => {
+        setMsgs((c) => [...c, m]);
+        if (i === list.length - 1) setBusy(false);
+      }, delay * (i + 1))),
+    );
   }
-  function changeQuantity(id: string, delta: number) {
-    setCart((current) => current.map((line) => line.id === id ? { ...line, quantity: line.quantity + delta } : line).filter((line) => line.quantity > 0));
+  const me = (text: string) => setMsgs((c) => [...c, { who: "me", kind: "text", lines: [text] }]);
+
+  function reset(v: View) {
+    timers.current.forEach(clearTimeout);
+    timers.current = [];
+    setView(v); setMsgs(START[v]); setCart({}); setStage("shop"); setCode(""); setBusy(false); setInput("");
   }
-  function sendMessage() {
-    const text = message.trim();
-    if (!text) return;
-    const match = products.filter((p) => (p.name + " " + p.category + " " + p.description).toLowerCase().includes(text.toLowerCase()));
-    if (/cart|basket|checkout|order/i.test(text)) setNotice(count ? `You have ${count} item(s) in your cart, totalling ${money(total)}. You can review it on the right.` : "Your cart is empty. Add a product to get started.");
-    else if (match.length) setNotice(`I found ${match.map((p) => p.name).join(", ")}. Select Add to cart to include it in your order.`);
-    else setNotice("I can help you explore the collection. Try “headphones”, “coffee”, “bag”, or “show my cart”.");
-    setMessage("");
+
+  function go(intent: string) {
+    if (busy) return;
+    if (intent.startsWith("add:")) {
+      const p = find(intent.slice(4));
+      const next = (cart[p.id] ?? 0) + 1;
+      me(`Add ${p.name}`);
+      if (next > p.stock) return bot([t(`Only ${p.stock} in stock.`)]);
+      setCart({ ...cart, [p.id]: next });
+      return bot([t(`Added ${p.name}. Anything else?`)]);
+    }
+    switch (intent) {
+      case "browse": me("Show me your products"); return bot([t("Here is what is in stock today:"), { who: "bot", kind: "products" }]);
+      case "cart": me("What is in my cart?"); return bot([count ? { who: "bot", kind: "cart" } : t("Your cart is empty. Add something first.")]);
+      case "checkout":
+        me("I would like to order");
+        if (!count) return bot([t("Your cart is empty. Add something first.")]);
+        setStage("confirm");
+        return bot([{ who: "bot", kind: "confirm" }]);
+      case "confirm": {
+        const c = "ALK-" + Math.random().toString(36).slice(2, 6).toUpperCase();
+        me("Confirm order"); setCode(c); setStage("invoice");
+        return bot([t(`Order ${c} placed.`), { who: "bot", kind: "invoice", code: c, total }]);
+      }
+      case "cancel": me("Not yet"); setStage("shop"); return bot([t("No problem. Nothing was ordered.")]);
+      case "simulate":
+        setStage("paid");
+        return bot(
+          ["Fiber node reports the invoice as paid", "Backend checks amount, asset and recipient", "Order marked paid and stock updated", "Receipt sent to you"].map((s) => ({ who: "bot" as const, kind: "step" as const, lines: [s] })),
+          750,
+        );
+      case "track": me("Where is my order?"); return bot([t(`Order ${code} is paid and being prepared. (Sample status)`)]);
+      case "reset": return reset("customer");
+      case "sales": me("Show today's sales"); return bot([t("Today (sample data): 7 paid orders, 412.00 USD.", "2 orders are waiting for payment.")]);
+      case "stock": me("Which products are almost out of stock?"); return bot([t("Low stock (sample data):", "Studio Wireless Headphones: 2 left", "Everyday Carry Bottle: 3 left")]);
+      case "unpaid": me("Show unpaid orders"); return bot([t("Unpaid (sample data):", "ALK-4M9X, 58.00 USD, invoice open", "ALK-R2TK, 16.00 USD, invoice open")]);
+    }
   }
-  function placeDemoOrder() {
-    if (!customer.name.trim() || !customer.email.trim()) return;
-    setOrderId("ALK-" + Math.random().toString(36).slice(2, 8).toUpperCase());
-    setStep("confirmed");
+
+  function send(e: React.FormEvent) {
+    e.preventDefault();
+    const text = input.trim();
+    if (!text || busy) return;
+    setInput("");
+    const hit = INTENTS[view].find(([re]) => re.test(text));
+    if (hit && !(hit[1] === "checkout" && stage !== "shop")) return go(hit[1]);
+    me(text);
+    bot([t(view === "customer" ? "In this preview I understand: products, cart, order." : "In this preview I understand: sales, stock, unpaid.")]);
+  }
+
+  const chips: Array<[string, string]> =
+    view === "merchant" ? [["Today's sales", "sales"], ["Low stock", "stock"], ["Unpaid orders", "unpaid"]]
+    : stage === "confirm" ? [["Confirm order", "confirm"], ["Not yet", "cancel"]]
+    : stage === "invoice" ? [["Simulate: payment arrives", "simulate"]]
+    : stage === "paid" ? [["Track my order", "track"], ["Start over", "reset"]]
+    : [["Show products", "browse"], ["View cart", "cart"], ["Checkout", "checkout"]];
+
+  function render(m: Msg, i: number) {
+    const cls = `lp-b ${m.who}`;
+    if (m.kind === "text") return <div key={i} className={cls}>{m.lines!.map((l, j) => <p key={j}>{l}</p>)}</div>;
+    if (m.kind === "step") return <div key={i} className={cls}><p>✓ {m.lines![0]}</p></div>;
+    if (m.kind === "products")
+      return (
+        <div key={i} className={`${cls} wide`}>
+          {PRODUCTS.map((p) => (
+            <div className="lp-row" key={p.id}>
+              <span>{p.emoji}</span><div><b>{p.name}</b><small>{usd(p.price)} · {p.stock} in stock</small></div>
+              <button className="lp-add" disabled={busy} onClick={() => go("add:" + p.id)}>Add</button>
+            </div>
+          ))}
+        </div>
+      );
+    if (m.kind === "cart" || m.kind === "confirm")
+      return (
+        <div key={i} className={`${cls} wide`}>
+          <p><b>{m.kind === "confirm" ? "Please confirm your order:" : "Your cart"}</b></p>
+          {Object.entries(cart).map(([id, q]) => <p key={id}>{q} × {find(id).name}: {usd(find(id).price * q)}</p>)}
+          <p><b>Total: {usd(total)}</b></p>
+        </div>
+      );
+    return (
+      <div key={i} className={`${cls} wide`}>
+        <div className="lp-inv">
+          <p><b>Order {m.code}</b> · {usd(m.total ?? 0)}</p>
+          <span className={`lp-pill${stage === "paid" ? " ok" : ""}`}>{stage === "paid" ? "PAID (SIMULATED)" : "AWAITING PAYMENT"}</span>
+          <p className="lp-fine">Preview only: no real invoice or payment exists. In the live flow an order becomes paid only after the backend verifies the invoice with the Fiber node. A screenshot or redirect never counts.</p>
+        </div>
+      </div>
+    );
   }
 
   return (
-    <main className="demo-shell">
-      <header className="demo-nav">
-        <a className="demo-brand" href="/"><span className="demo-mark">A</span> ALKEBU</a>
-        <div className="demo-nav-right"><span className="demo-mode"><i /> INTERACTIVE PRODUCT DEMO</span><a href="/">← Back to overview</a></div>
+    <main className="lp">
+      <header className="lp-nav">
+        <div>
+          <a className="lp-brand" href="#top"><span className="lp-mark">A</span>ALKEBU</a>
+          <nav className="lp-links"><a href="#how">How it works</a><a href="#design">Design</a><a href="#status">Status</a></nav>
+          <a className="lp-btn pri sm" href="/demo">Try the demo ↗</a>
+        </div>
       </header>
-      <section className="demo-intro">
-        <div><div className="demo-kicker">JUDGE EXPERIENCE / 01</div><h1>Commerce, in a <em>conversation.</em></h1><p>Explore a sample global storefront. Discover products, ask questions, build a cart, and place a demo order.</p></div>
-        <div className="demo-badge">SANDBOX · NO REAL CHARGE</div>
+
+      <section className="lp-hero" id="top">
+        <div>
+          <div className="lp-eyebrow"><i />THE NEXT INTERFACE FOR COMMERCE</div>
+          <h1>Great commerce starts with a <em>conversation.</em></h1>
+          <p className="lp-sub">Customers discover, order and pay inside the chats they already use. Merchants run the shop with plain messages. Fiber is the payment rail.</p>
+          <div className="lp-actions">
+            <a className="lp-btn pri" href="/demo">Launch the sandbox shop ↗</a>
+            <a className="lp-btn" href="/merchant">Merchant sign-in</a>
+          </div>
+          <p className="lp-note">The chat on the right is a scripted preview with sample data. It makes no real orders and no real payments.</p>
+        </div>
+
+        <div className="lp-demo">
+          <div className="lp-tabs" role="tablist" aria-label="Preview as">
+            {(["customer", "merchant"] as View[]).map((v) => (
+              <button key={v} role="tab" aria-selected={view === v} className={view === v ? "on" : ""} onClick={() => reset(v)}>{v === "customer" ? "Customer view" : "Merchant view"}</button>
+            ))}
+          </div>
+          <div className="lp-phone">
+            <div className="lp-head">
+              <span className="lp-av">{view === "customer" ? "N" : "M"}</span>
+              <div><b>{view === "customer" ? "Northstar Market" : "Store assistant"}</b><small>{view === "customer" ? "Business account" : "Staff only"}</small></div>
+              <span className="lp-tag">PREVIEW</span>
+            </div>
+            <div className="lp-chat" ref={chat} aria-live="polite">
+              {msgs.map(render)}
+              {busy && <div className="lp-typing" aria-label="Typing"><i /><i /><i /></div>}
+            </div>
+            <div className="lp-chips">
+              {chips.map(([label, intent]) => <button key={intent} className="lp-chip" disabled={busy} onClick={() => go(intent)}>{label}</button>)}
+            </div>
+            <form className="lp-form" onSubmit={send}>
+              <input value={input} onChange={(e) => setInput(e.target.value)} placeholder="Type a message" aria-label="Message" maxLength={120} />
+              <button aria-label="Send">➤</button>
+            </form>
+          </div>
+        </div>
       </section>
 
-      {step === "confirmed" ? (
-        <section className="confirmation">
-          <div className="success-icon">✓</div><div className="demo-kicker">ORDER CREATED</div><h2>You’re all set.</h2><p>Your demo order <strong>{orderId}</strong> has been created for {customer.name}.</p>
-          <div className="receipt"><div><span>Order total</span><strong>{money(total)}</strong></div><div><span>Payment status</span><strong className="pending">Demo only · Not paid</strong></div><div><span>Items</span><strong>{count}</strong></div></div>
-          <p className="fine-print">This sandbox does not charge a card or send a Fiber payment. A real Fiber checkout will be enabled after testnet node and invoice verification are connected.</p>
-          <button className="demo-primary" onClick={() => { setCart([]); setStep("shop"); setCustomer({ name: "", email: "" }); setNotice("Ready for another demo order."); }}>Start another order</button>
-        </section>
-      ) : (
-        <div className="demo-grid">
-          <section className="store-panel">
-            <div className="panel-heading"><div><span className="store-overline">SAMPLE MERCHANT</span><h2>Northstar Market</h2><p>Thoughtful finds for everyday life.</p></div><span className="open-pill">● OPEN</span></div>
-            <div className="search-row"><span>⌕</span><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search products or describe what you need..." aria-label="Search products" /></div>
-            <div className="category-row">{categories.map((item) => <button key={item} className={category === item ? "category active" : "category"} onClick={() => setCategory(item)}>{item}</button>)}</div>
-            <div className="product-grid">{filtered.map((product) => <article className="demo-product" key={product.id}><div className="product-visual"><span>{product.emoji}</span><small>{product.category}</small></div><div className="product-info"><h3>{product.name}</h3><p>{product.description}</p><div className="product-bottom"><strong>{money(product.price)}</strong><button onClick={() => add(product.id)}>＋ Add</button></div><small className="stock-note">{product.stock} available in demo inventory</small></div></article>)}</div>
-            {filtered.length === 0 && <div className="empty-state">No matches yet. Try another search.</div>}
-          </section>
-
-          <aside className="right-rail">
-            <section className="conversation-panel">
-              <div className="conversation-head"><div className="avatar">N</div><div><strong>Northstar assistant</strong><small><i /> Ready to help</small></div><span className="ai-label">AI SHOPPING</span></div>
-              <div className="conversation-body"><div className="assistant-message">{notice}</div><div className="quick-prompts"><button onClick={() => { setMessage("headphones"); setNotice("Try searching for headphones in the shop catalogue."); }}>Find headphones</button><button onClick={() => { setMessage("show my cart"); setNotice(count ? `Your cart has ${count} item(s), total ${money(total)}.` : "Your cart is empty so far."); }}>Show my cart</button></div></div>
-              <form className="message-form" onSubmit={(e) => { e.preventDefault(); sendMessage(); }}><input value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Ask about a product..." /><button type="submit" aria-label="Send message">↑</button></form>
-              <div className="assistant-disclaimer">Demo assistant · Catalogue-backed responses</div>
-            </section>
-
-            <section className="cart-panel">
-              <div className="cart-title"><h3>Your cart</h3><span>{count} items</span></div>
-              {cart.length === 0 ? <div className="cart-empty"><span>＋</span><p>Your cart is waiting.</p><small>Add something from the collection.</small></div> : <div className="cart-lines">{cart.map((line) => { const p = products.find((item) => item.id === line.id)!; return <div className="cart-line" key={line.id}><span className="cart-emoji">{p.emoji}</span><div className="cart-product"><strong>{p.name}</strong><small>{money(p.price)} each</small><div className="quantity"><button onClick={() => changeQuantity(p.id, -1)} aria-label="Decrease quantity">−</button><span>{line.quantity}</span><button onClick={() => changeQuantity(p.id, 1)} aria-label="Increase quantity">＋</button></div></div><strong>{money(p.price * line.quantity)}</strong></div>; })}</div>}
-              <div className="cart-total"><span>Subtotal</span><strong>{money(total)}</strong></div><div className="cart-total muted-total"><span>Shipping</span><span>Calculated by merchant</span></div>
-              <button className="checkout-button" disabled={!cart.length} onClick={() => setStep("checkout")}>Continue to checkout <span>→</span></button>
-              <small className="cart-safe">Secure checkout experience · Sandbox only</small>
-            </section>
-          </aside>
+      <section className="lp-sec" id="how">
+        <div className="lp-kick lp-rv">A NEW WAY TO BUY</div>
+        <h2 className="lp-rv">From hello to <em>order confirmed.</em></h2>
+        <div className="lp-g3">
+          {[["01", "Discover", "Browse the catalogue, search and ask questions in natural language."],
+            ["02", "Order", "Build a cart, review the exact total and confirm with a tap. Nothing is placed without it."],
+            ["03", "Pay", "Receive a Fiber invoice. The order is marked paid only after the backend verifies it."]].map(([n, h, p]) => (
+            <article className="lp-card lp-rv" key={n}><span>{n}</span><h3>{h}</h3><p>{p}</p></article>
+          ))}
         </div>
-      )}
+      </section>
 
-      {step === "checkout" && <div className="modal-backdrop"><section className="checkout-modal"><button className="modal-close" onClick={() => setStep("shop")} aria-label="Close checkout">×</button><div className="demo-kicker">CHECKOUT / TEST MODE</div><h2>One last step.</h2><p>Enter sample details to create your demo order. No real payment will be taken.</p><form onSubmit={(e) => { e.preventDefault(); placeDemoOrder(); }}><label>Name<input required value={customer.name} onChange={(e) => setCustomer({ ...customer, name: e.target.value })} placeholder="Your name" /></label><label>Email<input required type="email" value={customer.email} onChange={(e) => setCustomer({ ...customer, email: e.target.value })} placeholder="you@example.com" /></label><div className="checkout-summary"><span>{count} item(s)</span><strong>{money(total)}</strong></div><button className="demo-primary" type="submit">Create demo order <span>→</span></button></form><small className="fine-print">This creates a sandbox order only. Fiber payment settlement is not simulated as a real transaction.</small></section></div>}
-      <footer className="demo-footer"><span>ALKEBU · COMMERCE WITHOUT BORDERS</span><span>Interactive sandbox · Sample products and inventory</span></footer>
+      <section className="lp-sec" id="design">
+        <div className="lp-kick lp-rv">HOW IT IS DESIGNED</div>
+        <h2 className="lp-rv">AI that acts, <em>software that verifies.</em></h2>
+        <div className="lp-g3">
+          {[["Verified payments", "Prices, stock and payment state come from the database and the Fiber node, never from the AI or the browser."],
+            ["Tools, not guesses", "The assistant calls validated actions. Sensitive ones wait for an explicit confirmation."],
+            ["Not tied to one place", "Currencies, languages and payment assets are configuration. Messaging channels plug into one core."]].map(([h, p]) => (
+            <article className="lp-card lp-rv" key={h}><h3>{h}</h3><p>{p}</p></article>
+          ))}
+        </div>
+      </section>
+
+      <section className="lp-sec" id="status">
+        <div className="lp-kick lp-rv">WHERE IT STANDS</div>
+        <h2 className="lp-rv">Honest about <em>what works today.</em></h2>
+        <div className="lp-g3">
+          <article className="lp-card live lp-rv"><span>VERIFIED</span><h3>Fiber Testnet</h3>
+            <ul><li>Node info request</li><li>Real Testnet invoice creation</li><li>Invoice lookup, status reported as Open</li></ul></article>
+          <article className="lp-card lp-rv"><span>SANDBOX</span><h3>Interactive demo</h3>
+            <ul><li>Sample catalogue and cart</li><li>Demo-only orders</li><li>No real charge, no settlement claimed</li></ul></article>
+          <article className="lp-card lp-rv"><span>IN PROGRESS</span><h3>Next</h3>
+            <ul><li>Channel opening and settlement on Testnet</li><li>Live messaging channel</li><li>Merchant operations by message</li></ul></article>
+        </div>
+      </section>
+
+      <section className="lp-cta lp-rv">
+        <div><h2>Take ALKEBU for a spin.</h2><p>Browse a sample shop, build a cart and place a sandbox order.</p></div>
+        <a className="lp-btn pri" href="/demo">Launch interactive demo ↗</a>
+      </section>
+
+      <footer className="lp-foot"><a className="lp-brand" href="#top"><span className="lp-mark">A</span>ALKEBU</a><span>Commerce Without Borders.</span><span>Fiber Testnet only. Not for real funds.</span></footer>
     </main>
   );
 }
