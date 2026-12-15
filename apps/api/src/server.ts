@@ -7,6 +7,7 @@ import { z } from "zod";
 import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
 import { pool } from "./db.js";
 import { registerCheckoutRoutes } from "./checkout.js";
+import { checkFiberNode, createFiberInvoice, getFiberInvoice } from "./fiber.js";
 
 const app = Fastify({ logger: true });
 const jwtSecret = process.env.JWT_SECRET;
@@ -14,8 +15,10 @@ const otpSecret = process.env.AUTH_OTP_SECRET;
 
 await app.register(rateLimit, { max: 60, timeWindow: "1 minute" });
 
+const allowedOrigins = (process.env.WEB_ORIGIN ?? "http://localhost:3000").split(",").map((origin) => origin.trim()).filter(Boolean);
+
 await app.register(cors, {
-  origin: process.env.WEB_ORIGIN ?? "http://localhost:3000",
+  origin: allowedOrigins,
   allowedHeaders: ["Content-Type", "Authorization"],
 });
 if (jwtSecret) {
@@ -324,6 +327,67 @@ app.get("/api/v1/stores/:slug/products", async (request, reply) => {
     return reply.code(500).send({ error: "Unable to load catalogue" });
   }
 });
+
+
+const sandboxInvoiceSchema = z.object({
+  amountShannons: z.string().regex(/^[1-9]\\d{0,7}$/),
+  description: z.string().trim().min(1).max(120).optional(),
+});
+const sandboxInvoiceParams = z.object({
+  paymentHash: z.string().regex(/^0x[0-9a-fA-F]{64}$/),
+});
+const sandboxEnabled = process.env.FIBER_SANDBOX_ENABLED === "true";
+
+app.get("/api/v1/sandbox/fiber/status", async (_request, reply) => {
+  if (!sandboxEnabled) return reply.code(404).send({ error: "Fiber sandbox is disabled." });
+  try {
+    return { network: "testnet", status: "connected", node: await checkFiberNode() };
+  } catch (error) {
+    requestFiberLog(error);
+    return reply.code(503).send({ network: "testnet", status: "offline", error: "The local Fiber testnet node is not reachable." });
+  }
+});
+
+app.post("/api/v1/sandbox/invoices", { config: { rateLimit: { max: 5, timeWindow: "1 minute" } } }, async (request, reply) => {
+  if (!sandboxEnabled) return reply.code(404).send({ error: "Fiber sandbox is disabled." });
+  const parsed = sandboxInvoiceSchema.safeParse(request.body);
+  if (!parsed.success) return reply.code(400).send({ error: "Invalid sandbox invoice details." });
+  const amount = BigInt(parsed.data.amountShannons);
+  if (amount > 10_000_000n) return reply.code(422).send({ error: "Sandbox invoices are limited to 10,000,000 shannons." });
+  try {
+    const invoice = await createFiberInvoice({
+      amountShannons: amount,
+      description: parsed.data.description ?? "ALKEBU Fiber testnet sandbox",
+      expirySeconds: 900,
+    });
+    return reply.code(201).send({ ...invoice, status: "AWAITING_PAYMENT", expiresAt: new Date(Date.now() + 900_000).toISOString() });
+  } catch (error) {
+    requestFiberLog(error);
+    return reply.code(502).send({ error: "Fiber could not create the testnet invoice. Check that the node is running." });
+  }
+});
+
+app.get("/api/v1/sandbox/invoices/:paymentHash", { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } }, async (request, reply) => {
+  if (!sandboxEnabled) return reply.code(404).send({ error: "Fiber sandbox is disabled." });
+  const parsed = sandboxInvoiceParams.safeParse(request.params);
+  if (!parsed.success) return reply.code(400).send({ error: "Invalid Fiber payment hash." });
+  try {
+    const invoice = await getFiberInvoice(parsed.data.paymentHash);
+    return {
+      network: "testnet",
+      paymentHash: invoice.paymentHash,
+      status: invoice.status,
+      invoiceAddress: invoice.invoiceAddress,
+    };
+  } catch (error) {
+    requestFiberLog(error);
+    return reply.code(502).send({ error: "Fiber could not verify this invoice." });
+  }
+});
+
+function requestFiberLog(error: unknown) {
+  app.log.warn({ err: error }, "Fiber sandbox request failed");
+}
 
 await registerCheckoutRoutes(app);
 

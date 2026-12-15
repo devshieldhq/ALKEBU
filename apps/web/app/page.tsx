@@ -173,7 +173,7 @@ export default function Home() {
           <h1>Great commerce starts with a <em>conversation.</em></h1>
           <p className="lp-sub">Customers discover, order and pay inside the chats they already use. Merchants run the shop with plain messages. Fiber is the payment rail.</p>
           <div className="lp-actions">
-            <a className="lp-btn pri" href="https://alkebu-demo.onrender.com/demo">Launch the sandbox shop ↗</a>
+            <a className="lp-btn pri" href="/sandbox">Launch Fiber sandbox ↗</a>
             <a className="lp-btn" href="/merchant">Merchant sign-in</a>
           </div>
           <p className="lp-note">The chat on the right is a scripted preview with sample data. It makes no real orders and no real payments.</p>
