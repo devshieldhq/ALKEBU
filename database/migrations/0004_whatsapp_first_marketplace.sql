@@ -45,7 +45,6 @@ CREATE TABLE IF NOT EXISTS alkebu_listings (
 CREATE INDEX IF NOT EXISTS alkebu_listings_active_kind_idx ON alkebu_listings(kind, created_at DESC) WHERE is_active = true;
 CREATE INDEX IF NOT EXISTS alkebu_listings_search_idx ON alkebu_listings USING GIN (to_tsvector('simple', coalesce(title,'') || ' ' || coalesce(description,'')));
 
-
 ALTER TABLE whatsapp_contacts ADD COLUMN IF NOT EXISTS selected_listing_id UUID REFERENCES alkebu_listings(id);
 
 CREATE TABLE IF NOT EXISTS alkebu_booking_requests (
@@ -63,4 +62,18 @@ CREATE TABLE IF NOT EXISTS alkebu_booking_requests (
 );
 CREATE INDEX IF NOT EXISTS alkebu_booking_requests_merchant_idx ON alkebu_booking_requests(merchant_phone, status, created_at DESC);
 
-CREATE TABLE IF NOT EXISTS whatsapp_dev_outbox (id BIGSERIAL PRIMARY KEY, recipient_phone TEXT NOT NULL, message_text TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS whatsapp_dev_outbox (
+  id BIGSERIAL PRIMARY KEY,
+  recipient_phone TEXT NOT NULL,
+  message_text TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- These tables contain private phone numbers, location and transaction data.
+-- The API accesses them through its trusted server-side PostgreSQL connection.
+-- No direct anon/authenticated Data API access is granted by this migration.
+ALTER TABLE whatsapp_contacts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE whatsapp_inbound_messages ENABLE ROW LEVEL SECURITY;
+ALTER TABLE alkebu_listings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE alkebu_booking_requests ENABLE ROW LEVEL SECURITY;
+ALTER TABLE whatsapp_dev_outbox ENABLE ROW LEVEL SECURITY;
