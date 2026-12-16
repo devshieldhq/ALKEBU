@@ -17,7 +17,9 @@ if (!/^ed25519-private\/[0-9a-f]{64}$/i.test(privateKeyText)) {
   throw new Error("Private key file is not in Biscuit Ed25519 format.");
 }
 const { biscuit, PrivateKey } = await import("@biscuit-auth/biscuit-wasm");
-const builder = biscuit`${permission}("lsp");`;
+const builder = permission === "write"
+  ? biscuit`write("lsp");`
+  : biscuit`read("lsp");`;
 const signedToken = builder.build(PrivateKey.fromString(privateKeyText));
 const tokenText = signedToken.toBase64();
 
