@@ -50,7 +50,24 @@ if (-not $token) { throw "The LSP status token file is empty." }
 if (Test-Path $stdout) { Remove-Item $stdout -Force }
 if (Test-Path $stderr) { Remove-Item $stderr -Force }
 
-$process = Start-Process -FilePath $fnn -ArgumentList @("--dir", $configDir) -WorkingDirectory $fiberHome -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
+$securePassword = Read-Host "Enter a strong Fiber CKB wallet encryption password and keep it safe" -AsSecureString
+if ($securePassword.Length -lt 12) { throw "Use a password of at least 12 characters." }
+$bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($securePassword)
+$password = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)
+$previousPassword = $env:FIBER_SECRET_KEY_PASSWORD
+$previousLog = $env:RUST_LOG
+
+try {
+  $env:FIBER_SECRET_KEY_PASSWORD = $password
+  $env:RUST_LOG = "info"
+  $process = Start-Process -FilePath $fnn -ArgumentList @("--dir", $configDir) -WorkingDirectory $fiberHome -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
+} finally {
+  $env:FIBER_SECRET_KEY_PASSWORD = $previousPassword
+  $env:RUST_LOG = $previousLog
+  [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
+  $password = $null
+  $securePassword.Dispose()
+}
 Write-Host "Started Fiber v0.11 Hosted LSP process. PID: $($process.Id)"
 
 $ready = $false
