@@ -1,165 +1,51 @@
 "use client";
-
 import { useEffect, useMemo, useState } from "react";
-
-type Listing = { id: string; merchant: string; kind: string; title: string; description: string; price: number; area: string; emoji: string; image?: string; status: string };
-type Chat = { id: number; from: "bot" | "you"; text: string };
-const seed: Listing[] = [
-  { id: "a1", merchant: "Amani Studio", kind: "Service", title: "Custom clothing & alterations", description: "Made-to-measure outfits, repairs and alterations. Message to discuss your design.", price: 35, area: "Nairobi, Kenya", emoji: "🧵", status: "Available" },
-  { id: "a2", merchant: "Nomad Coffee", kind: "Product", title: "Single-origin coffee beans", description: "Freshly roasted 500g beans. Rich notes of chocolate and citrus.", price: 18, area: "Worldwide shipping", emoji: "☕", status: "Available" },
-  { id: "a3", merchant: "CityRide", kind: "Ride", title: "Local car ride", description: "Reliable city trips. Share your pickup and destination to arrange a ride.", price: 12, area: "Nairobi, Kenya", emoji: "🚗", status: "Available" },
-];
-const money = (n: number) => `₣ ${n.toFixed(2)} CKB`;
-const base: React.CSSProperties = { minHeight: "100vh", background: "#07130f", color: "#edf6ee", fontFamily: "Inter,system-ui,sans-serif" };
-const panel: React.CSSProperties = { background: "#10221b", border: "1px solid #244335", borderRadius: 18 };
-const field: React.CSSProperties = { width: "100%", padding: "13px 14px", borderRadius: 10, border: "1px solid #31513f", background: "#091a13", color: "#edf6ee", outline: "none", fontSize: 13 };
-const btn: React.CSSProperties = { border: 0, borderRadius: 10, padding: "12px 16px", background: "#b8f36b", color: "#12200e", fontWeight: 800, cursor: "pointer", fontSize: 12 };
-
-export default function SimulatorPage() {
-  const [role, setRole] = useState<"buyer" | "merchant" | "">("");
-  const [name, setName] = useState("");
-  const [listings, setListings] = useState<Listing[]>(seed);
-  const [chats, setChats] = useState<Chat[]>([{ id: 1, from: "bot", text: "Welcome to ALKEBU. I can help you discover services, products and rides anywhere. First, are you here as a buyer or a merchant?" }]);
-  const [query, setQuery] = useState("");
-  const [search, setSearch] = useState("");
-  const [area, setArea] = useState("");
-  const [kind, setKind] = useState("Product");
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [price, setPrice] = useState("10");
-  const [serviceArea, setServiceArea] = useState("");
-  const [image, setImage] = useState("");
-  const [selected, setSelected] = useState<Listing | null>(null);
-  const [booking, setBooking] = useState<{ id: string; listing: Listing; status: string } | null>(null);
-  const [notice, setNotice] = useState("");
-  const [locating, setLocating] = useState(false);
-
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem("alkebu-simulator-listings");
-      if (saved) setListings([...seed, ...JSON.parse(saved)]);
-    } catch {}
-  }, []);
-  const visible = useMemo(() => listings.filter(x => x.status === "Available" && (!search || [x.title, x.description, x.area, x.merchant, x.kind].join(" ").toLowerCase().includes(search.toLowerCase()))), [listings, search]);
-
-  function say(text: string, reply: string) {
-    setChats(old => [...old, { id: Date.now(), from: "you", text }, { id: Date.now() + 1, from: "bot", text: reply }]);
-    setQuery("");
-  }
-  function chooseRole(next: "buyer" | "merchant") {
-    setRole(next);
-    say(next === "buyer" ? "I am a buyer" : "I am a merchant", next === "buyer"
-      ? "Great. Tell me what you need, or browse the listings. You can share a location to find nearby options."
-      : "Welcome, merchant. Add a product, service or ride below. Tell me what you offer, set your price and service area, then publish.");
-  }
-  function shareLocation() {
-    if (!navigator.geolocation) { setNotice("Location is not supported by this browser. Enter your area manually."); return; }
-    setLocating(true);
-    navigator.geolocation.getCurrentPosition(pos => {
-      const value = `${pos.coords.latitude.toFixed(3)}, ${pos.coords.longitude.toFixed(3)}`;
-      setArea(value); setLocating(false); say("Share my location", `Location received (${value}). I will use it to prioritize nearby listings in this demo.`);
-    }, () => { setLocating(false); setNotice("Location permission was not granted. You can type your city or area instead."); });
-  }
-  function sendMessage(e: React.FormEvent) {
-    e.preventDefault(); const q = query.trim(); if (!q) return;
-    const found = listings.filter(x => [x.title, x.description, x.area, x.kind].join(" ").toLowerCase().includes(q.toLowerCase()));
-    if (role === "buyer") { setSearch(q); say(q, found.length ? `I found ${found.length} matching option(s). Take a look at the discovery list.` : "I couldn't find an exact match yet. Try a broader description or browse all available listings."); }
-    else say(q, "Got it. Use the listing form to publish your offer. I can help buyers discover it by its description and service area.");
-  }
-  function publish(e: React.FormEvent) {
-    e.preventDefault();
-    if (!title.trim() || !description.trim() || !serviceArea.trim() || Number(price) <= 0) return;
-    const item: Listing = { id: "u" + Date.now(), merchant: name || "Your business", kind, title: title.trim(), description: description.trim(), price: Number(price), area: serviceArea.trim(), emoji: kind === "Ride" ? "🚙" : kind === "Service" ? "🛠️" : "📦", image, status: "Available" };
-    const custom = [...listings.filter(x => !seed.some(s => s.id === x.id)), item];
-    setListings([...seed, ...custom]);
-    try { localStorage.setItem("alkebu-simulator-listings", JSON.stringify(custom)); } catch {}
-    setTitle(""); setDescription(""); setPrice("10"); setServiceArea(""); setImage("");
-    say("Publish my listing", `Your ${kind.toLowerCase()} “${item.title}” is now visible in this simulator. Buyers can discover it and request a booking.`);
-    setNotice("Listing published in this browser simulator.");
-  }
-  function requestBooking(item: Listing) {
-    const next = { id: "BK-" + Math.random().toString(36).slice(2, 7).toUpperCase(), listing: item, status: "Awaiting merchant" };
-    setBooking(next); setSelected(item);
-    say(`I want to book ${item.title}`, `Request ${next.id} sent to ${item.merchant}. In this sandbox, switch to Merchant to accept or decline it.`);
-  }
-  function updateBooking(status: string) {
-    if (!booking) return;
-    setBooking({ ...booking, status });
-    say(status === "Accepted" ? "Accept booking" : "Decline booking", status === "Accepted" ? `Booking ${booking.id} accepted. A Fiber invoice preview is ready for ${money(booking.listing.price)}. No funds are being requested in this simulator.` : `Booking ${booking.id} declined. No payment was made.`);
-  }
-  function reset() {
-    setRole(""); setName(""); setQuery(""); setSearch(""); setArea(""); setSelected(null); setBooking(null); setNotice("");
-    setChats([{ id: Date.now(), from: "bot", text: "Welcome to ALKEBU. I can help you discover services, products and rides anywhere. First, are you here as a buyer or a merchant?" }]);
-  }
-
-  return <main style={base}>
-    <header style={{ borderBottom: "1px solid #203d30", padding: "17px clamp(18px,5vw,70px)", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16 }}>
-      <a href="/" style={{ fontWeight: 900, letterSpacing: ".12em", fontSize: 17 }}> <span style={{ color: "#b8f36b" }}>A</span> ALKEBU</a>
-      <div style={{ display: "flex", gap: 18, alignItems: "center", fontSize: 11, color: "#a6b9aa" }}><span>● PUBLIC SIMULATOR</span><a href="/" style={{ color: "#d4e4d6" }}>Back to website ↗</a></div>
-    </header>
-    <section style={{ maxWidth: 1240, margin: "auto", padding: "42px clamp(16px,4vw,48px) 20px" }}>
-      <div style={{ color: "#b8f36b", fontSize: 10, letterSpacing: ".18em", fontWeight: 800 }}>CONVERSATIONAL COMMERCE · SANDBOX</div>
-      <h1 style={{ fontSize: "clamp(34px,5vw,58px)", lineHeight: 1.05, letterSpacing: "-.05em", margin: "13px 0" }}>Commerce starts with <span style={{ color: "#b8f36b", fontStyle: "italic" }}>hello.</span></h1>
-      <p style={{ color: "#a7b8ac", maxWidth: 670, lineHeight: 1.7, fontSize: 13, margin: 0 }}>Experience the ALKEBU assistant before connecting a messaging channel. Register as a buyer or merchant, discover offers, publish listings and walk through a booking with a Fiber payment preview.</p>
-      <div style={{ display: "inline-flex", marginTop: 17, border: "1px solid #4b633b", color: "#c5e8a5", borderRadius: 30, padding: "7px 11px", fontSize: 9, letterSpacing: ".1em" }}>DEMO DATA · NO REAL ORDERS OR PAYMENTS</div>
-    </section>
-    <section style={{ maxWidth: 1240, margin: "0 auto", padding: "12px clamp(16px,4vw,48px) 60px", display: "grid", gridTemplateColumns: "minmax(0,1.05fr) minmax(0,1fr)", gap: 18, alignItems: "start" }}>
-      <div style={{ ...panel, overflow: "hidden" }}>
-        <div style={{ padding: "17px 20px", borderBottom: "1px solid #244335", display: "flex", gap: 12, alignItems: "center" }}>
-          <div style={{ width: 38, height: 38, borderRadius: "50%", background: "#b8f36b", color: "#15210f", display: "grid", placeItems: "center", fontWeight: 900 }}>A</div>
-          <div><strong style={{ fontSize: 13 }}>ALKEBU assistant</strong><div style={{ color: "#91aa99", fontSize: 10, marginTop: 4 }}>● Online · simulator mode</div></div>
-          <span style={{ marginLeft: "auto", fontSize: 9, color: "#b8f36b", letterSpacing: ".12em" }}>CHAT PREVIEW</span>
-        </div>
-        <div style={{ minHeight: 370, maxHeight: 470, overflowY: "auto", padding: 18, background: "#0b1b14", display: "flex", flexDirection: "column", gap: 10 }}>
-          {chats.map(m => <div key={m.id} style={{ alignSelf: m.from === "you" ? "flex-end" : "flex-start", maxWidth: "86%", background: m.from === "you" ? "#244b32" : "#172b21", border: "1px solid #31523e", padding: "11px 13px", borderRadius: m.from === "you" ? "13px 4px 13px 13px" : "4px 13px 13px 13px", color: "#e4eee5", fontSize: 12, lineHeight: 1.6 }}>{m.text}</div>)}
-        </div>
-        {!role ? <div style={{ display: "flex", gap: 9, padding: 15 }}><button style={{ ...btn, flex: 1 }} onClick={() => chooseRole("buyer")}>I’m a buyer</button><button style={{ ...btn, flex: 1, background: "#203c2d", color: "#e4f1e5", border: "1px solid #42624a" }} onClick={() => chooseRole("merchant")}>I’m a merchant</button></div> :
-          <form onSubmit={sendMessage} style={{ display: "flex", gap: 8, padding: 13, borderTop: "1px solid #244335" }}><input style={field} value={query} onChange={e => setQuery(e.target.value)} placeholder="Message ALKEBU..." /><button style={btn} aria-label="Send">➤</button></form>}
-        <div style={{ padding: "0 16px 14px", color: "#82998a", fontSize: 9 }}>Scripted sandbox assistant. Conversations stay in this browser session.</div>
-      </div>
-      <div style={{ display: "grid", gap: 15 }}>
-        {!role ? <div style={{ ...panel, padding: 22 }}><div style={{ color: "#b8f36b", fontSize: 10, letterSpacing: ".14em" }}>GET STARTED</div><h2 style={{ fontSize: 23, margin: "10px 0" }}>Who are you here as?</h2><p style={{ color: "#9db0a2", fontSize: 12, lineHeight: 1.7 }}>Choose your role in the conversation. Buyers can discover and book. Merchants can publish products, services or rides.</p></div> :
-        <>
-          <div style={{ ...panel, padding: 18 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center" }}><div><div style={{ color: "#b8f36b", fontSize: 9, letterSpacing: ".14em" }}>YOUR SIMULATED ACCOUNT</div><strong style={{ display: "block", marginTop: 7, fontSize: 14 }}>{role === "buyer" ? "Buyer account" : "Merchant account"}</strong></div><button onClick={() => { const next = role === "buyer" ? "merchant" : "buyer"; setRole(next); setChats(old => [...old, { id: Date.now(), from: "bot", text: next === "merchant" ? "Merchant view enabled. You can review and respond to the pending booking below." : "Buyer view enabled. Your booking status and Fiber preview are shown below." }]); }}>Switch role</button></div>
-            <input style={{ ...field, marginTop: 13 }} value={name} onChange={e => setName(e.target.value)} placeholder={role === "buyer" ? "Your name (optional)" : "Business / merchant name"} />
-          </div>
-          {role === "merchant" ? <div style={{ ...panel, padding: 20 }}>
-            <div style={{ color: "#b8f36b", fontSize: 9, letterSpacing: ".14em" }}>PUBLISH AN OFFER</div><h2 style={{ margin: "8px 0 16px", fontSize: 20 }}>What do you offer?</h2>
-            <form onSubmit={publish} style={{ display: "grid", gap: 10 }}>
-              <select style={field} value={kind} onChange={e => setKind(e.target.value)}><option>Product</option><option>Service</option><option>Ride</option></select>
-              <input style={field} required value={title} onChange={e => setTitle(e.target.value)} placeholder="Listing title" />
-              <textarea style={{ ...field, minHeight: 82, resize: "vertical" }} required value={description} onChange={e => setDescription(e.target.value)} placeholder="Describe what you offer..." />
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1.4fr", gap: 9 }}><input style={field} required type="number" min="0.01" step="0.01" value={price} onChange={e => setPrice(e.target.value)} placeholder="Price in CKB" /><input style={field} required value={serviceArea} onChange={e => setServiceArea(e.target.value)} placeholder="City, country or Worldwide" /></div>
-              <label style={{ color: "#9db0a2", fontSize: 10 }}>Add a listing photo (preview only)<input style={{ ...field, marginTop: 7 }} type="file" accept="image/*" onChange={e => { const file = e.target.files?.[0]; if (file && file.size < 1500000) { const reader = new FileReader(); reader.onload = () => setImage(String(reader.result)); reader.readAsDataURL(file); } else if (file) setNotice("Choose an image smaller than 1.5 MB."); }} /></label>
-              {image && <img src={image} alt="Listing preview" style={{ width: 100, height: 80, objectFit: "cover", borderRadius: 9 }} />}
-              <button style={btn}>Publish listing ↗</button>
-            </form>
-          </div> :
-          <div style={{ ...panel, padding: 20 }}>
-            <div style={{ color: "#b8f36b", fontSize: 9, letterSpacing: ".14em" }}>DISCOVER ANYWHERE</div><h2 style={{ margin: "8px 0 14px", fontSize: 20 }}>What are you looking for?</h2>
-            <div style={{ display: "flex", gap: 8 }}><input style={field} value={search} onChange={e => setSearch(e.target.value)} placeholder="e.g. coffee, tailor, car ride..." /><button style={btn} onClick={() => say(search, `Searching listings for “${search || "everything"}”. Results are shown below.`)}>Find</button></div>
-            <div style={{ display: "flex", gap: 8, marginTop: 10 }}><input style={field} value={area} onChange={e => setArea(e.target.value)} placeholder="Your city or location" /><button style={{ ...btn, background: "#203c2d", color: "#e4f1e5", border: "1px solid #42624a", whiteSpace: "nowrap" }} onClick={shareLocation} disabled={locating}>{locating ? "Locating..." : "◎ Share location"}</button></div>
-          </div>}
-          {role === "buyer" && <div style={{ display: "grid", gap: 9 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><strong style={{ fontSize: 13 }}>Available near you</strong><span style={{ fontSize: 9, color: "#91aa99" }}>{visible.length} results</span></div>
-            {visible.map(item => <article key={item.id} style={{ ...panel, padding: 14, display: "flex", gap: 12, alignItems: "center" }}>
-              <div style={{ width: 54, height: 54, borderRadius: 11, background: "#1c3829", display: "grid", placeItems: "center", fontSize: 25, overflow: "hidden", flexShrink: 0 }}>{item.image ? <img src={item.image} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : item.emoji}</div>
-              <div style={{ flex: 1, minWidth: 0 }}><div style={{ color: "#b8f36b", fontSize: 8, letterSpacing: ".1em" }}>{item.kind.toUpperCase()} · {item.area}</div><strong style={{ display: "block", fontSize: 12, margin: "4px 0" }}>{item.title}</strong><div style={{ color: "#91aa99", fontSize: 10 }}>{item.merchant} · {money(item.price)}</div></div>
-              <button style={{ ...btn, padding: "9px 11px" }} onClick={() => requestBooking(item)}>Book</button>
-            </article>)}
-            {visible.length === 0 && <div style={{ ...panel, padding: 18, color: "#9db0a2", fontSize: 12 }}>No matches yet. Try another search.</div>}
-          </div>}
-          {booking && <div style={{ ...panel, padding: 18 }}>
-            <div style={{ color: "#b8f36b", fontSize: 9, letterSpacing: ".14em" }}>BOOKING {booking.id}</div><strong style={{ display: "block", margin: "7px 0" }}>{booking.listing.title}</strong><div style={{ color: "#a8bcae", fontSize: 11 }}>Status: {booking.status}</div>
-            {booking.status === "Accepted" && <div style={{ marginTop: 13, border: "1px solid #506c3b", borderRadius: 12, padding: 13 }}><div style={{ color: "#b8f36b", fontSize: 10 }}>FIBER PAYMENT PREVIEW</div><strong style={{ display: "block", margin: "8px 0" }}>{money(booking.listing.price)}</strong><p style={{ color: "#9db0a2", fontSize: 10, lineHeight: 1.6 }}>In production, ALKEBU would request a Fiber invoice and verify its payment status with the Fiber node. This preview does not create an invoice or transfer funds.</p><button style={{ ...btn, width: "100%", background: "#203c2d", color: "#dcebdd", border: "1px solid #55734a" }} onClick={() => { setBooking({ ...booking, status: "Payment preview completed" }); say("Preview Fiber payment", "Demo complete. No invoice was created and no funds were transferred."); }}>Complete payment preview</button></div>}
-          </div>}
-          {role === "merchant" && booking && <div style={{ ...panel, padding: 18 }}><div style={{ color: "#b8f36b", fontSize: 9, letterSpacing: ".14em" }}>INCOMING BOOKING REQUEST</div><strong style={{ display: "block", margin: "8px 0" }}>{booking.id} · {booking.listing.title}</strong><div style={{ color: "#a8bcae", fontSize: 11 }}>Status: {booking.status}</div>{booking.status === "Awaiting merchant" && <div style={{ display: "flex", gap: 8, marginTop: 13 }}><button style={{ ...btn, flex: 1 }} onClick={() => updateBooking("Accepted")}>Accept</button><button style={{ ...btn, flex: 1, background: "#402a2a", color: "#ffdada" }} onClick={() => updateBooking("Declined")}>Decline</button></div>}</div>}
-        </>}
-        {notice && <div style={{ color: "#c9e7a8", fontSize: 10, padding: "3px 2px" }}>{notice}</div>}
-      </div>
-    </section>
-    <footer style={{ borderTop: "1px solid #203d30", padding: "22px clamp(18px,5vw,70px)", color: "#81998a", fontSize: 9, display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}><span>ALKEBU · COMMERCE WITHOUT BORDERS</span><span>Browser simulator only · Sample data · No real payment</span></footer>
-    <style jsx global>{`@media(max-width:820px){section[style*="grid-template-columns"]{grid-template-columns:1fr!important}} input::placeholder,textarea::placeholder{color:#718779} button:disabled{opacity:.6;cursor:wait} select option{background:#10221b;color:#edf6ee}`}</style>
-  </main>;
+type Kind="Product"|"Service"|"Ride";
+type Listing={id:string;merchant:string;kind:Kind;title:string;description:string;price:number;area:string;emoji:string;status:string;category:string};
+type Order={id:string;listing:Listing;quantity:number;status:string;pickup?:string;destination?:string};
+const seed:Listing[]=[
+{id:"p1",merchant:"Nomad Coffee",kind:"Product",title:"Single-origin coffee beans",description:"Freshly roasted 500g beans with chocolate and citrus notes.",price:18,area:"Worldwide shipping",emoji:"☕",status:"Available",category:"Food & drink"},
+{id:"p2",merchant:"Kito Living",kind:"Product",title:"Handwoven market basket",description:"Durable woven basket made by local artisans.",price:24,area:"Nairobi, Kenya",emoji:"🧺",status:"Available",category:"Home"},
+{id:"p3",merchant:"Savanna Care",kind:"Product",title:"Natural shea butter",description:"Unrefined moisturising shea butter, 250g.",price:12,area:"Worldwide shipping",emoji:"🧴",status:"Available",category:"Beauty"},
+{id:"p4",merchant:"TechNest",kind:"Product",title:"Wireless headphones",description:"Comfort-fit wireless headphones with long battery life.",price:65,area:"Nairobi, Kenya",emoji:"🎧",status:"Available",category:"Electronics"},
+{id:"p5",merchant:"Green Basket",kind:"Product",title:"Organic tea selection",description:"A curated box of herbal and Kenyan black teas.",price:16,area:"Worldwide shipping",emoji:"🍵",status:"Available",category:"Food & drink"},
+{id:"p6",merchant:"Maua House",kind:"Product",title:"Ceramic planter set",description:"Set of two handcrafted ceramic planters.",price:29,area:"Mombasa, Kenya",emoji:"🪴",status:"Available",category:"Home"},
+{id:"p7",merchant:"Amani Studio",kind:"Service",title:"Custom clothing & alterations",description:"Made-to-measure outfits, repairs and alterations.",price:35,area:"Nairobi, Kenya",emoji:"🧵",status:"Available",category:"Fashion"},
+{id:"p8",merchant:"PixelCraft",kind:"Service",title:"Logo and brand design",description:"Brand identity package for small businesses and creators.",price:80,area:"Worldwide · Remote",emoji:"🎨",status:"Available",category:"Creative"},
+{id:"p9",merchant:"FixRight",kind:"Service",title:"Home appliance repair",description:"Book a technician for diagnostics and repairs.",price:25,area:"Nairobi, Kenya",emoji:"🔧",status:"Available",category:"Home services"},
+{id:"p10",merchant:"LearnLab",kind:"Service",title:"One-to-one coding lesson",description:"Personalised beginner web development session.",price:20,area:"Worldwide · Remote",emoji:"💻",status:"Available",category:"Education"},
+{id:"r1",merchant:"CityRide",kind:"Ride",title:"City car ride",description:"Private car rides for local trips. Set pickup and destination.",price:12,area:"Nairobi, Kenya",emoji:"🚗",status:"Available",category:"Car"},
+{id:"r2",merchant:"Swift Bike",kind:"Ride",title:"Motorbike taxi",description:"Quick motorbike trips around town.",price:5,area:"Nairobi, Kenya",emoji:"🏍️",status:"Available",category:"Bike"},
+{id:"r3",merchant:"AirportLink",kind:"Ride",title:"Airport transfer",description:"Pre-book a comfortable airport transfer.",price:28,area:"Nairobi, Kenya",emoji:"🚘",status:"Available",category:"Car"}];
+const money=(n:number)=>"₣ "+n.toFixed(2)+" CKB";
+const base:React.CSSProperties={minHeight:"100vh",background:"#07130f",color:"#edf6ee",fontFamily:"Inter,system-ui,sans-serif"};
+const panel:React.CSSProperties={background:"#10221b",border:"1px solid #244335",borderRadius:18};
+const field:React.CSSProperties={width:"100%",padding:"12px 13px",borderRadius:10,border:"1px solid #31513f",background:"#091a13",color:"#edf6ee",fontSize:13};
+const btn:React.CSSProperties={border:0,borderRadius:10,padding:"11px 15px",background:"#b8f36b",color:"#12200e",fontWeight:800,cursor:"pointer",fontSize:11};
+const categories=["All","Products","Services","Rides","Food & drink","Fashion","Electronics","Home","Beauty","Creative","Home services","Education"];
+export default function SimulatorPage(){
+const [role,setRole]=useState<"buyer"|"merchant"| "">("");const [name,setName]=useState("");const [listings,setListings]=useState<Listing[]>(seed);const [query,setQuery]=useState("");const [category,setCategory]=useState("All");const [area,setArea]=useState("");const [selected,setSelected]=useState<Listing|null>(null);const [cart,setCart]=useState<{listing:Listing;quantity:number}[]>([]);const [orders,setOrders]=useState<Order[]>([]);const [tab,setTab]=useState("discover");const [kind,setKind]=useState<Kind>("Product");const [title,setTitle]=useState("");const [description,setDescription]=useState("");const [price,setPrice]=useState("10");const [serviceArea,setServiceArea]=useState("");const [pickup,setPickup]=useState("");const [destination,setDestination]=useState("");const [notice,setNotice]=useState("");const [invoice,setInvoice]=useState<Order|null>(null);
+useEffect(()=>{try{const s=localStorage.getItem("alkebu-simulator-listings");if(s)setListings([...seed,...JSON.parse(s)]);}catch{}},[]);
+const visible=useMemo(()=>listings.filter(x=>x.status==="Available"&&(!query||[x.title,x.description,x.area,x.merchant,x.category].join(" ").toLowerCase().includes(query.toLowerCase()))&&(category==="All"||(category==="Products"&&x.kind==="Product")||(category==="Services"&&x.kind==="Service")||(category==="Rides"&&x.kind==="Ride")||x.category===category)),[listings,query,category]);
+const total=cart.reduce((n,x)=>n+x.listing.price*x.quantity,0);
+function roleTo(r:"buyer"|"merchant"){setRole(r);setSelected(null);setNotice(r==="buyer"?"Marketplace ready. Browse, add to cart or book a ride.":"Merchant workspace ready. Publish offers and manage requests.");}
+function add(item:Listing){setCart(old=>{const f=old.find(x=>x.listing.id===item.id);return f?old.map(x=>x.listing.id===item.id?{...x,quantity:x.quantity+1}:x):[...old,{listing:item,quantity:1}];});setNotice(item.title+" added to cart.");}
+function order(item:Listing,qty=1,from?:string,to?:string){const o:Order={id:"AK-"+Math.random().toString(36).slice(2,8).toUpperCase(),listing:item,quantity:qty,status:"Awaiting merchant",pickup:from,destination:to};setOrders(old=>[o,...old]);setSelected(null);setTab("orders");setNotice("Request "+o.id+" sent to merchant.");}
+function checkout(){const os=cart.map(x=>({id:"AK-"+Math.random().toString(36).slice(2,8).toUpperCase(),listing:x.listing,quantity:x.quantity,status:"Awaiting merchant"}));setOrders(old=>[...os,...old]);setCart([]);setTab("orders");setNotice(os.length+" order request(s) sent.");}
+function publish(e:React.FormEvent){e.preventDefault();if(!title.trim()||!description.trim()||!serviceArea.trim()||Number(price)<=0)return;const item:Listing={id:"u"+Date.now(),merchant:name||"Your business",kind,title:title.trim(),description:description.trim(),price:Number(price),area:serviceArea.trim(),emoji:kind==="Ride"?"🚙":kind==="Service"?"🛠️":"📦",status:"Available",category:kind==="Ride"?"Car":kind==="Service"?"Services":"Products"};const custom=[...listings.filter(x=>!seed.some(s=>s.id===x.id)),item];setListings([...seed,...custom]);try{localStorage.setItem("alkebu-simulator-listings",JSON.stringify(custom));}catch{}setTitle("");setDescription("");setPrice("10");setServiceArea("");setNotice("Listing published in this browser.");}
+return <main style={base}><header style={{padding:"17px 5%",borderBottom:"1px solid #203d30",display:"flex",justifyContent:"space-between"}}><a href="/" style={{color:"#edf6ee",fontWeight:900,letterSpacing:".12em"}}><span style={{color:"#b8f36b"}}>A</span> ALKEBU</a><a href="/" style={{color:"#d4e4d6",fontSize:11}}>Back to website ↗</a></header>
+<section style={{maxWidth:1240,margin:"auto",padding:"34px 4%"}}><div style={{color:"#b8f36b",fontSize:10,letterSpacing:".18em"}}>ALKEBU MARKETPLACE · INTERACTIVE SANDBOX</div><h1 style={{fontSize:"clamp(32px,5vw,54px)",margin:"12px 0"}}>Discover. Choose. <span style={{color:"#b8f36b",fontStyle:"italic"}}>Transact.</span></h1><p style={{color:"#a7b8ac",fontSize:13,lineHeight:1.7}}>Browse products and services, build a cart, request bookings, book a car or bike, and preview Fiber checkout.</p><small style={{color:"#c5e8a5"}}>DEMO DATA · NO REAL ORDERS OR PAYMENTS</small></section>
+<section style={{maxWidth:1240,margin:"auto",padding:"0 4% 55px",display:"grid",gridTemplateColumns:"minmax(0,1fr) minmax(300px,.82fr)",gap:18,alignItems:"start"}}>
+<div style={{display:"grid",gap:13}}>{!role?<div style={{...panel,padding:22}}><h2>Welcome to ALKEBU</h2><p style={{color:"#9db0a2",fontSize:12}}>Choose how you want to use the marketplace.</p><button style={btn} onClick={()=>roleTo("buyer")}>Continue as buyer</button> <button style={{...btn,background:"#203c2d",color:"#fff"}} onClick={()=>roleTo("merchant")}>Continue as merchant</button></div>:role==="buyer"?<>
+<div style={{...panel,padding:16}}><div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8}}><strong>Buyer marketplace</strong><button style={{...btn,background:"#203c2d",color:"#fff"}} onClick={()=>roleTo("merchant")}>Switch to merchant</button></div><input style={{...field,marginTop:13}} value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search products, services, merchants..."/><div style={{display:"flex",gap:6,overflowX:"auto",padding:"12px 0"}}>{categories.map(c=><button key={c} style={{...btn,whiteSpace:"nowrap",padding:"8px 10px",background:category===c?"#b8f36b":"#1a3326",color:category===c?"#12200e":"#dcebdd"}} onClick={()=>setCategory(c)}>{c}</button>)}</div><input style={field} value={area} onChange={e=>setArea(e.target.value)} placeholder="Your city or location (optional)"/></div>
+<div style={{display:"flex",justifyContent:"space-between"}}><strong>Explore marketplace</strong><small style={{color:"#91aa99"}}>{visible.length} offers</small></div><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))",gap:10}}>{visible.map(x=><article key={x.id} style={{...panel,overflow:"hidden"}}><div style={{height:100,background:"#1d3a2a",display:"grid",placeItems:"center",fontSize:42}}>{x.emoji}</div><div style={{padding:13}}><small style={{color:"#b8f36b"}}>{x.kind.toUpperCase()} · {x.category}</small><strong style={{display:"block",fontSize:13,margin:"7px 0"}}>{x.title}</strong><small style={{color:"#91aa99"}}>{x.merchant} · {x.area}</small><div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginTop:12}}><b style={{color:"#c5e8a5"}}>{money(x.price)}</b><button style={{...btn,padding:"8px 10px"}} onClick={()=>setSelected(x)}>View details</button></div></div></article>)}</div>{visible.length===0&&<p>No matching offers. Try another search.</p>}</>:<div style={{...panel,padding:20}}><h2>Merchant workspace</h2><form onSubmit={publish} style={{display:"grid",gap:9}}><input style={field} value={name} onChange={e=>setName(e.target.value)} placeholder="Business name"/><select style={field} value={kind} onChange={e=>setKind(e.target.value as Kind)}><option>Product</option><option>Service</option><option>Ride</option></select><input style={field} required value={title} onChange={e=>setTitle(e.target.value)} placeholder="Offer title"/><textarea style={{...field,minHeight:75}} required value={description} onChange={e=>setDescription(e.target.value)} placeholder="Describe your offer"/><input style={field} required type="number" min=".01" step=".01" value={price} onChange={e=>setPrice(e.target.value)} placeholder="Price in CKB"/><input style={field} required value={serviceArea} onChange={e=>setServiceArea(e.target.value)} placeholder="City, country or Worldwide"/><button style={btn}>Publish offer ↗</button></form><p style={{fontSize:10,color:"#91aa99"}}>Listings are stored only in this browser simulator.</p><button style={{...btn,marginTop:10,background:"#203c2d",color:"#fff"}} onClick={()=>roleTo("buyer")}>Switch to buyer view</button></div>}</div>
+<aside style={{display:"grid",gap:12}}>{role&&<div style={{...panel,padding:15}}><div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><b>{role==="buyer"?"Buyer account":"Merchant account"}</b><button style={{...btn,background:"#203c2d",color:"#fff"}} onClick={()=>roleTo(role==="buyer"?"merchant":"buyer")}>Switch role</button></div>{role==="buyer"&&<div style={{display:"flex",gap:6,marginTop:12,flexWrap:"wrap"}}>{["discover","cart","orders","rides"].map(t=><button key={t} style={{...btn,background:tab===t?"#b8f36b":"#1a3326",color:tab===t?"#12200e":"#fff"}} onClick={()=>setTab(t)}>{t==="cart"?"Cart ("+cart.length+")":t==="orders"?"Orders ("+orders.length+")":t[0].toUpperCase()+t.slice(1)}</button>)}</div>}</div>}
+{selected&&<div style={{...panel,padding:17}}><button style={{...btn,background:"#203c2d",color:"#fff",float:"right"}} onClick={()=>setSelected(null)}>Close</button><div style={{fontSize:38}}>{selected.emoji}</div><small style={{color:"#b8f36b"}}>{selected.kind} · {selected.category}</small><h3>{selected.title}</h3><p style={{fontSize:12,color:"#a7b8ac",lineHeight:1.7}}>{selected.description}</p><small>{selected.merchant} · {selected.area}</small><h3 style={{color:"#c5e8a5"}}>{money(selected.price)}</h3>{selected.kind==="Ride"?<div style={{display:"grid",gap:8}}><input style={field} value={pickup} onChange={e=>setPickup(e.target.value)} placeholder="Pickup location"/><input style={field} value={destination} onChange={e=>setDestination(e.target.value)} placeholder="Destination"/><button style={btn} onClick={()=>{if(!pickup.trim()||!destination.trim()){setNotice("Enter pickup and destination.");return;}order(selected,1,pickup,destination);setPickup("");setDestination("");}}>Request ride</button></div>:<div style={{display:"flex",gap:8}}><button style={btn} onClick={()=>add(selected)}>Add to cart</button><button style={{...btn,background:"#203c2d",color:"#fff"}} onClick={()=>order(selected)}>Request / book</button></div>}</div>}
+{tab==="cart"&&role==="buyer"&&<div style={{...panel,padding:16}}><h3>Your cart</h3>{cart.length===0?<p style={{fontSize:12,color:"#9db0a2"}}>Your cart is empty. Browse and add products.</p>:<>{cart.map(x=><div key={x.listing.id} style={{padding:"9px 0",borderBottom:"1px solid #244335"}}><b>{x.listing.title}</b><div style={{fontSize:11,color:"#91aa99"}}>Qty {x.quantity} · {money(x.listing.price*x.quantity)}</div><button style={{...btn,background:"#402a2a",color:"#fff",padding:7}} onClick={()=>setCart(old=>old.filter(y=>y.listing.id!==x.listing.id))}>Remove</button></div>)}<p>Estimated total: <b style={{color:"#c5e8a5"}}>{money(total)}</b></p><button style={{...btn,width:"100%"}} onClick={checkout}>Send order requests ↗</button></>}</div>}
+{tab==="rides"&&role==="buyer"&&<div style={{...panel,padding:16}}><h3>Book a ride</h3><p style={{fontSize:12,color:"#9db0a2"}}>Choose a car or bike. Enter pickup and destination in its details.</p>{seed.filter(x=>x.kind==="Ride").map(x=><div key={x.id} style={{padding:9,borderTop:"1px solid #244335"}}>{x.emoji} {x.title} · {money(x.price)} <button style={{...btn,padding:7}} onClick={()=>{setSelected(x);setTab("discover")}}>Book</button></div>)}</div>}
+{tab==="orders"&&role==="buyer"&&<div style={{...panel,padding:16}}><h3>Orders & bookings</h3>{orders.length===0?<p style={{fontSize:12,color:"#9db0a2"}}>Your requests appear here.</p>:orders.map(o=><div key={o.id} style={{padding:"10px 0",borderTop:"1px solid #244335"}}><b>{o.listing.title}</b><div style={{fontSize:10,color:"#91aa99"}}>{o.id} · {money(o.listing.price*o.quantity)} · {o.status}{o.pickup?" · "+o.pickup+" → "+o.destination:""}</div>{o.status==="Accepted"&&<button style={{...btn,marginTop:8}} onClick={()=>setInvoice(o)}>Continue to Fiber checkout</button>}</div>)}</div>}
+{role==="merchant"&&<div style={{...panel,padding:16}}><h3>Incoming requests</h3>{orders.length===0?<p style={{fontSize:12,color:"#9db0a2"}}>Buyer requests appear here in this browser session.</p>:orders.map(o=><div key={o.id} style={{padding:10,borderTop:"1px solid #244335"}}><b>{o.listing.title}</b><div style={{fontSize:10,color:"#91aa99"}}>{o.id} · {money(o.listing.price*o.quantity)} · {o.status}</div>{o.status==="Awaiting merchant"&&<div style={{display:"flex",gap:7,marginTop:8}}><button style={btn} onClick={()=>setOrders(old=>old.map(z=>z.id===o.id?{...z,status:"Accepted"}:z))}>Accept</button><button style={{...btn,background:"#402a2a",color:"#fff"}} onClick={()=>setOrders(old=>old.map(z=>z.id===o.id?{...z,status:"Declined"}:z))}>Decline</button></div>}</div>)}</div>}
+{invoice&&<div style={{...panel,padding:17,borderColor:"#627d43"}}><small style={{color:"#b8f36b"}}>FIBER NETWORK CHECKOUT PREVIEW</small><h3>Payment summary</h3><b>{invoice.listing.title}</b><p>{invoice.id} · {money(invoice.listing.price*invoice.quantity)}</p><p style={{fontSize:11,color:"#9db0a2",lineHeight:1.7}}>Production checkout requests a Fiber invoice from the backend and verifies settlement with the Fiber node. This simulator does not create an invoice, request funds or mark an order paid.</p><div style={{border:"1px dashed #627d43",padding:10,borderRadius:9,color:"#c5e8a5",fontSize:11}}>Invoice state: Preview only · Payment not initiated</div><button style={{...btn,marginTop:10}} onClick={()=>setInvoice(null)}>Close checkout preview</button></div>}
+{notice&&<div style={{...panel,padding:12,color:"#c9e7a8",fontSize:11}}>{notice}</div>}{!role&&<div style={{...panel,padding:17,fontSize:12,color:"#a7b8ac",lineHeight:1.8}}>Browse catalogue · view product details · add to cart · request services · book car or bike · accept orders · preview Fiber checkout.</div>}</aside></section>
+<footer style={{borderTop:"1px solid #203d30",padding:20,color:"#81998a",fontSize:10}}>ALKEBU · COMMERCE WITHOUT BORDERS · Browser simulation · Sample data · No real payment</footer></main>;
 }
