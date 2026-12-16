@@ -47,8 +47,8 @@ rpc:
   # Keep both RPC listeners local. Do not expose these ports directly to the internet.
   listening_addr: "127.0.0.1:8327"
   ws_listening_addr: "127.0.0.1:8329"
-  biscuit_public_key: "ed25519/REPLACE_WITH_GENERATED_PUBLIC_KEY"
-  biscuit_private_key_path: "C:/Users/REPLACE_USER/fiber-hosted-lsp/biscuit-private.key"
+  biscuit_public_key: "ed25519/1d46d812b202de0da3c21a71e5ecc4ebbabcabbf6e2502a3350376b6f5fdb4c8"
+  biscuit_private_key_path: "C:/Users/Marykimuyu/fiber-hosted-lsp-testnet/biscuit-private.key"
   enabled_modules:
     - channel
     - graph
