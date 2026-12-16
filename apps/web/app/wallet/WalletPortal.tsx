@@ -77,7 +77,7 @@ export default function WalletPortal({ role }: { role: "buyer" | "merchant" }) {
     <main className="wallet-shell">
       <nav className="wallet-nav">
         <a className="merchant-auth-brand" href="/"><span>✳</span> ALKEBU</a>
-        <div><span className="wallet-role">{role.toUpperCase()} WALLET</span><button onClick={signOut}>Sign out</button></div>
+        <div>{role === "merchant" ? <a className="wallet-workspace-link" href="/merchant/dashboard">Merchant workspace</a> : null}<span className="wallet-role">{role.toUpperCase()} WALLET</span><button onClick={signOut}>Sign out</button></div>
       </nav>
       <section className="wallet-content">
         <div className="wallet-kicker">YOUR PERSONAL FIBER WALLET</div>
