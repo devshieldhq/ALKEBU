@@ -13,7 +13,8 @@ const registerWalletBody = z.object({
 const lspRegistrationBody = z.object({
   root_signer_pubkey: z.string().regex(/^(?:0x)?0[23][0-9a-fA-F]{64}$/),
   request_id: z.string().regex(/^0x[0-9a-fA-F]{64}$/),
-  signed_at: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  // The TypeScript Fiber LSP SDK serializes signed_at as a 0x-prefixed hex string.
+  signed_at: z.string().regex(/^0x[0-9a-fA-F]{1,16}$/),
   signature: z.string().regex(/^(?:0x)?[0-9a-fA-F]{128}$/),
 });
 const transactionQuery = z.object({
@@ -105,14 +106,15 @@ async function registerOwnerWalletRoutes(
 
     const identity = identityFor(request);
     const proof = parsed.data;
+    const signedAtMs = Number(BigInt(proof.signed_at));
     const now = Date.now();
-    if (proof.signed_at < now - 5 * 60_000 || proof.signed_at > now + 30_000) {
+    if (!Number.isSafeInteger(signedAtMs) || signedAtMs < now - 5 * 60_000 || signedAtMs > now + 30_000) {
       return reply.code(400).send({ error: "Registration proof timestamp is outside Fiber's accepted window." });
     }
 
     try {
       const wallet = await pool.query(
-        "SELECT wallet_public_key FROM wallet_accounts WHERE owner_type = $1 AND owner_id = $2 AND owner_phone_e164 = $3 LIMIT 1",
+        "SELECT wallet_public_key, lsp_tenant_id FROM wallet_accounts WHERE owner_type = $1 AND owner_id = $2 AND owner_phone_e164 = $3 LIMIT 1",
         [ownerType, identity.sub, identity.phone],
       );
       if (!wallet.rowCount) return reply.code(404).send({ error: "Register this wallet identity before Hosted LSP registration." });
@@ -124,9 +126,27 @@ async function registerOwnerWalletRoutes(
       }
 
       const registration = await registerFiberLspTenant(proof);
-      // The wallet SDK validates the returned tenant ID against its local root identity
-      // in HostedSession::finish_registration before it stores the tenant token.
-      return reply.code(200).send({ registration });
+      if (registration.tenant.root_signer_pubkey?.replace(/^0x/i, "").toLowerCase() !== submittedKey) {
+        return reply.code(502).send({ error: "Hosted Fiber LSP returned a tenant for a different wallet key." });
+      }
+      const existingTenantId = wallet.rows[0].lsp_tenant_id as string | null;
+      if (existingTenantId && existingTenantId !== registration.tenant.tenant_id) {
+        return reply.code(409).send({ error: "This wallet is already bound to a different Hosted LSP tenant." });
+      }
+      const expiresAtMs = Number(BigInt(registration.expires_at_ms));
+      if (!Number.isSafeInteger(expiresAtMs) || expiresAtMs <= now) {
+        return reply.code(502).send({ error: "Hosted Fiber LSP returned an invalid tenant-token expiry." });
+      }
+      await pool.query(
+        `UPDATE wallet_accounts
+         SET lsp_tenant_id = $1, lsp_invoice_pubkey = $2,
+             lsp_expires_at_ms = $3, lsp_registered_at = now(), updated_at = now()
+         WHERE owner_type = $4 AND owner_id = $5 AND owner_phone_e164 = $6`,
+        [registration.tenant.tenant_id, registration.tenant.invoice_pubkey, expiresAtMs, ownerType, identity.sub, identity.phone],
+      );
+      // Return the exact RegisterLspTenantResult shape expected by the client SDK.
+      // The tenant token is returned only to this authenticated owner and is never persisted.
+      return reply.code(200).send(registration);
     } catch (error: any) {
       request.log.warn({ message: error?.message }, "Hosted LSP tenant registration failed");
       const message = String(error?.message ?? "");
