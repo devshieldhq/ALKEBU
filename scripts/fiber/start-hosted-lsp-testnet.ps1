@@ -32,7 +32,9 @@ if (Test-Path $configPath) {
 
 $yaml = Get-Content $templatePath -Raw
 $keyPathForYaml = $privateKey.Replace("\", "/")
+$ckbKeyDirForYaml = $ckbKeyDir.Replace("\", "/")
 $yaml = $yaml.Replace("C:/Users/Marykimuyu/fiber-hosted-lsp-testnet/biscuit-private.key", $keyPathForYaml)
+$yaml = $yaml.Replace("C:/Users/Marykimuyu/fiber-hosted-lsp-testnet/ckb", $ckbKeyDirForYaml)
 Set-Content -Path $configPath -Value $yaml -Encoding utf8
 Write-Host "Installed Hosted LSP testnet config: $configPath"
 
@@ -52,6 +54,7 @@ if (-not (Test-Path $ckbKeyPath -PathType Leaf)) {
     $ckbPrivateKey = $null
   }
   Write-Host "Created a fresh local CKB testnet funding key at: $ckbKeyPath"
+  Write-Host "CKB key file exists: $(Test-Path $ckbKeyPath -PathType Leaf)"
   Write-Host "Keep the entire Fiber data folder and its encryption password backed up securely."
 } else {
   $existingCkbKey = (Get-Content $ckbKeyPath -Raw).Trim()
