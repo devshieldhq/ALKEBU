@@ -38,19 +38,28 @@ The official Fiber Hosted LSP guide specifies:
 - Configure `rpc.biscuit_public_key` and `rpc.biscuit_private_key_path`.
 - If explicitly setting `rpc.enabled_modules`, include the modules the wallet needs, including `channel`, `graph`, `payment`, `info`, `invoice`, `peer`, `watchtower`, `lsp`, and `pubsub`.
 - Keep HTTP RPC bound to localhost unless a separately secured HTTPS reverse proxy is deliberately deployed. Use WSS for remote signing subscriptions.
-- Generate the Biscuit keypair locally and restrict private-key file permissions. Never commit the private key, operator token, tenant token, or node data.
+- Keep the Biscuit private key, operator token, tenant token, and node data out of Git. Restrict local key/token files to the Fiber operator account.
 - Issue separate least-privilege operator tokens: `write("lsp")` for registration/admin operations and `read("lsp")` for status queries. Never ship an operator token to the browser.
 
 The testnet template already has conservative tenant and pending-delivery limits. Review the full current official guide before changing them.
 
-## Local tooling attempt
+## Biscuit tooling: Windows path without MSVC
 
-- Rustup installed successfully with `winget install --id Rustlang.Rustup --source winget`.
-- Cargo is available; observed version `1.100.1`.
-- `cargo install biscuit-cli --vers 0.6.0-beta.2` was attempted.
-- Compilation failed because the Microsoft MSVC linker `link.exe` was missing.
-- Biscuit CLI is therefore **not installed yet**. Visual Studio Build Tools / C++ workload installation was proposed but not completed.
-- Do not assume Biscuit keys or Hosted LSP authentication have been generated.
+Rustup and Cargo were installed, but `cargo install biscuit-cli --vers 0.6.0-beta.2` failed because the Microsoft MSVC linker `link.exe` was missing. Visual Studio Build Tools installation was proposed but not completed.
+
+To avoid that large installation, this branch now includes local helper scripts using Node's built-in Ed25519 key generation and Eclipse Biscuit's official WASM implementation:
+
+1. From the ALKEBU repository root, run `npm install` to install the pinned `@biscuit-auth/biscuit-wasm@0.6.0` dev dependency.
+2. Generate a Biscuit keypair directly into the separate Hosted LSP folder:
+   `node scripts/fiber/generate-biscuit-keypair.mjs C:\\Users\\Marykimuyu\\fiber-hosted-lsp-testnet\\biscuit-private.key`
+3. The script prints only the public key. Put that value in `rpc.biscuit_public_key`; set `rpc.biscuit_private_key_path` to the local private-key file path.
+4. Restrict the private key file ACL using the exact `icacls` command printed by the script.
+5. Create least-privilege operator tokens locally:
+   `node --experimental-wasm-modules scripts/fiber/create-lsp-operator-token.mjs C:\\Users\\Marykimuyu\\fiber-hosted-lsp-testnet\\biscuit-private.key read C:\\Users\\Marykimuyu\\fiber-hosted-lsp-testnet\\lsp-read.token`
+   Repeat with `write` and a different output file for admin operations.
+6. Keep both token files local and restrict their ACLs. Never paste or commit them.
+
+The helper scripts have been added but have **not yet been executed on the developer's machine**. Verify the generated keypair and token against the v0.11.0-rc1 node before starting the service. Do not assume Hosted LSP authentication is ready until the node accepts the key and the status RPC succeeds.
 
 ## ALKEBU integration status
 
@@ -74,9 +83,9 @@ This is a schema foundation only. It does not yet provision user wallets, regist
 
 ## Required end-to-end milestones
 
-1. Configure and start a separate v0.11.0-rc1 Hosted LSP testnet node with a fresh data directory, Biscuit keys, localhost-only RPC, watchtower and LSP services.
-2. Verify LSP status using a local least-privilege operator token.
-3. Implement tenant registration using a client-signed proof and server-side operator authorization. Persist only public wallet metadata and encrypted/opaque tenant access material as appropriate; never store user signing keys.
+1. Generate and validate the local Biscuit keys and operator tokens, configure a fresh v0.11.0-rc1 data directory, and start Hosted LSP with localhost-only RPC, watchtower and LSP services.
+2. Verify LSP status using a local read-only operator token.
+3. Implement tenant registration using a client-signed proof and server-side operator authorization. Persist only public wallet metadata and tenant access material as appropriate; never store user signing keys.
 4. Select and audit a compatible client signer SDK. The official Fiber guide documents the Rust `fiber-lsp-sdk`; the independent TypeScript SDK currently documents Node.js 24+, while this repository uses Node.js 22. Do not install it blindly or silently upgrade the runtime.
 5. Implement durable client-side signer/session recovery and independent CKB chain verification.
 6. Define and test channel funding and liquidity onboarding. Opening a channel requires on-chain funding; outbound and inbound liquidity are directional. Do not claim deposits or incoming payments work until channel state and liquidity are verified.
