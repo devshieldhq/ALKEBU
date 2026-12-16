@@ -44,7 +44,7 @@ The registration request contains a 33-byte compressed public key and an optiona
 
 ## Next implementation milestone
 
-Integrate the official Fiber `fiber-lsp-sdk` from tag `v0.11.0-rc1` into a local signer runtime. The SDK is portable Rust and supports native and `wasm32` targets. ALKEBU must supply durable `SignerStore` and `HostedSessionState` persistence, trusted LSP configuration, a tenant-opening transport, an independent funding verifier, and explicit user approval for wallet-funded transactions.
+Integrate and security-review the independently maintained TypeScript `fiber-lsp-sdk@0.1.1` browser client against Fiber `v0.11.0-rc1` (testnet only). It wraps Fiber's Rust signer in WASM and uses encrypted IndexedDB storage. It is not an official Fiber/Nervos SDK, so pin the exact version and test recovery before enabling real funds. ALKEBU must supply trusted LSP network configuration, an independent CKB chain provider, a real user-controlled CKB funding wallet, and explicit approval for wallet-funded transactions.
 
 The browser wallet runtime must:
 1. Generate or import the root key locally and offer an explicit secure backup flow.
