@@ -22,7 +22,7 @@ Choose a strong password of at least 12 characters and keep it safe. Fiber
 uses it to encrypt its local CKB wallet key on first successful startup. The
 script creates a random CKB testnet funding key locally if `ckb/key` is absent;
 this key is separate from the Biscuit authorization key. Back up the complete
-`%USERPROFILE%\\fiber-hosted-lsp-testnet` folder and keep the password separately.
+`%USERPROFILE%\fiber-hosted-lsp-testnet` folder and keep the password separately.
 The script does not save the password in the repository or print it.
 
 The operator write token and private key stay on the machine. Do not paste
