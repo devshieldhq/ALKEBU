@@ -82,6 +82,8 @@ Both sets enforce owner ID, owner type, and verified phone matching. A buyer tok
 
 Apply `database/migrations/0006_buyer_wallet_identity.sql` after migration 0005. It adds the buyer account table and persists the requested account role on OTP challenges. The migration has been committed to this branch but has not been applied to the production Supabase project.
 
+Also apply `database/migrations/0007_role_scoped_wallet_phone.sql`. It scopes wallet phone uniqueness by account role so the same verified number can have separate buyer and merchant wallets. This migration is also committed but has not been applied to production.
+
 ## Wallet UI status
 
 - `/buyer/wallet` and `/merchant/wallet` are authenticated wallet portals.
