@@ -1,92 +1,57 @@
-# ALKEBU wallet API foundation
+# ALKEBU wallet foundation
 
-This document describes the first authenticated wallet API slice. It is not a claim that Fiber Hosted LSP or end-to-end payments are operational.
+This is an implementation-status document. The wallet API and portals are scaffolding; they do not yet provision a usable Fiber wallet or execute payments.
 
-## Current scope
+## Implemented on `feat/non-custodial-fiber-wallet`
 
-- An authenticated merchant can register a client-generated compressed secp256k1 public key.
-- The API associates that public identity with the merchant's verified WhatsApp phone and merchant account ID.
-- A merchant can read their own wallet registration and paginated transaction history.
-- The API never accepts or stores a private key, seed phrase, recovery phrase, or channel signer state.
-- A new record remains `provisioning`. Registration does not create a Fiber LSP tenant, open a channel, add liquidity, or prove a payment.
+- Buyer and merchant OTP flows issue role-scoped JWTs.
+- Buyer and merchant wallet endpoints are separated and enforce account ID, role, and verified phone ownership.
+- Wallet registration accepts a compressed secp256k1 public key only. The API never accepts or stores a private key, seed phrase, recovery phrase, or channel signer state.
+- Registration is idempotent for the same public key and creates a `provisioning` record.
+- Buyer and merchant wallet portals show registration and transaction history, with balance unavailable until independently verified from Fiber channel state.
+- Migrations `0006_buyer_wallet_identity.sql` and `0007_role_scoped_wallet_phone.sql` are committed but have not been applied to production Supabase.
 
 ## Endpoints
 
-All endpoints require the existing merchant JWT in the Authorization bearer header.
-
-### Register a public wallet identity
-
-`POST /api/v1/wallets/register`
-
-Request:
-
-```json
-{
-  "walletPublicKey": "02... (33-byte compressed secp256k1 public key)",
-  "walletAddress": "optional client-derived Fiber testnet address"
-}
-```
-
-The operation is idempotent for the same merchant and public key. A different key cannot replace an existing registration; key rotation must be implemented as an explicit recovery flow.
-
-### Read the authenticated merchant wallet
-
-`GET /api/v1/wallets/me`
-
-Returns only the wallet whose owner ID and verified phone match the merchant JWT.
-
-### Read wallet transactions
-
-`GET /api/v1/wallets/me/transactions?limit=25&before=<ISO timestamp>`
-
-Returns at most 100 newest records for the authenticated merchant's wallet. Amounts are returned as decimal strings to avoid JavaScript integer precision loss.
-
-## Explicitly not implemented yet
-
-- Buyer wallet authentication and registration. The current HTTP OTP/JWT flow authenticates merchants only; WhatsApp buyer contacts are not equivalent to a browser-authenticated buyer session.
-- Browser-side key generation, encrypted local key storage, recovery/export, or channel signer-state persistence.
-- Fiber v0.11.0-rc1 Hosted LSP operator authentication and tenant registration.
-- Tenant-scoped RPC clients, channel creation, CKB funding, liquidity management, payment sending, and settlement reconciliation.
-- A wallet UI wired to these endpoints.
-
-Do not expose Hosted LSP operator tokens or raw Fiber RPC to browsers. Do not mark an account active or a transaction settled until Fiber has independently verified the relevant state.
-
-
-## Buyer and merchant account onboarding
-
-The WhatsApp OTP request accepts an optional `role` field:
-
-```json
-{ "phone": "+254712345678", "role": "buyer" }
-```
-
-Omitting `role` preserves the existing merchant behavior. The role is stored on the OTP challenge and determines which account table is updated after the OTP is verified. A buyer JWT has `role: "buyer"`; a merchant JWT has `role: "merchant"`. Buyer and merchant identities are separate even when they use different phone numbers.
-
-The buyer web entry point is `/buyer`. Merchant sign-in remains `/merchant`. Both redirect to their role-scoped wallet portal after verification.
-
-## Role-scoped wallet endpoints
-
-Merchant endpoints (merchant JWT):
+Merchant JWT:
 - `POST /api/v1/wallets/register`
 - `GET /api/v1/wallets/me`
 - `GET /api/v1/wallets/me/transactions`
 
-Buyer endpoints (buyer JWT):
+Buyer JWT:
 - `POST /api/v1/buyer/wallets/register`
 - `GET /api/v1/buyer/wallets/me`
 - `GET /api/v1/buyer/wallets/me/transactions`
 
-Both sets enforce owner ID, owner type, and verified phone matching. A buyer token cannot access merchant wallet records and vice versa.
+The registration request contains a 33-byte compressed public key and an optional client-derived address. A different key cannot replace an existing registration; key recovery and rotation need a dedicated flow.
 
-## Database migration required
+## Not implemented yet
 
-Apply `database/migrations/0006_buyer_wallet_identity.sql` after migration 0005. It adds the buyer account table and persists the requested account role on OTP challenges. The migration has been committed to this branch but has not been applied to the production Supabase project.
+- Local root-key creation, encrypted backup/recovery, and durable channel signer storage.
+- Hosted LSP tenant registration and tenant-token lifecycle.
+- Channel opening with external funding, independent CKB transaction verification, and watchtower-backed signing.
+- Verified channel balances, invoice creation, outbound payment, inbound settlement, and reconciliation.
+- Live WhatsApp delivery and production wallet provisioning.
 
-Also apply `database/migrations/0007_role_scoped_wallet_phone.sql`. It scopes wallet phone uniqueness by account role so the same verified number can have separate buyer and merchant wallets. This migration is also committed but has not been applied to production.
+## Security boundaries
 
-## Wallet UI status
+- Root keys, channel signing keys, recovery material, and signer state must remain under the user's control on their device. Never send them to ALKEBU API or Supabase.
+- The LSP operator Biscuit credential stays server-side. A user's tenant token is distinct and must be stored in the user's local signer session.
+- Never expose raw Fiber RPC or operator credentials to a browser or public internet endpoint.
+- Do not mark a wallet active, display a balance, or mark a transaction settled until the relevant Fiber state is independently verified.
+- Do not enable Hosted LSP or public sandbox RPC on Render until transport authentication, tenant isolation, and authorization are implemented.
 
-- `/buyer/wallet` and `/merchant/wallet` are authenticated wallet portals.
-- The portal reads only the signed-in account's wallet and transaction records.
-- If no wallet exists, the portal shows the remaining provisioning steps. It does not generate a fake public key, display a fabricated balance, or claim a Fiber channel is active.
-- A balance is intentionally shown as unavailable until it can be read and verified from the wallet's real channel state.
+## Next implementation milestone
+
+Integrate the official Fiber `fiber-lsp-sdk` from tag `v0.11.0-rc1` into a local signer runtime. The SDK is portable Rust and supports native and `wasm32` targets. ALKEBU must supply durable `SignerStore` and `HostedSessionState` persistence, trusted LSP configuration, a tenant-opening transport, an independent funding verifier, and explicit user approval for wallet-funded transactions.
+
+The signer runtime must:
+1. Generate or import the root key locally and offer an explicit secure backup flow.
+2. Persist SDK signer records atomically; never restore stale signer snapshots or reuse MuSig2 nonces.
+3. Generate a fresh registration proof locally and send only the proof to the ALKEBU hosting API.
+4. Receive the tenant token from the hosting API and save it only in the local signer session.
+5. Open channels through the SDK external-funding flow, verify the proposed funding transaction independently, and require user approval before signing or broadcasting.
+6. Subscribe to channel/watchtower signing requests, validate them through `HostedSession`, and submit only SDK-approved signatures.
+7. Verify channel state and payment settlement before updating the UI or transaction ledger.
+
+No real wallet is provisioned by the current API registration endpoint.
