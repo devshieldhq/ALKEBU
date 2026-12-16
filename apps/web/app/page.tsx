@@ -175,6 +175,7 @@ export default function Home() {
           <div className="lp-actions">
             <a className="lp-btn pri" href="/sandbox">Launch Fiber sandbox ↗</a>
             <a className="lp-btn" href="/merchant">Merchant sign-in</a>
+            <a className="lp-btn" href="/buyer">Buyer sign-in</a>
           </div>
           <p className="lp-note">The chat on the right is a scripted preview with sample data. It makes no real orders and no real payments.</p>
         </div>

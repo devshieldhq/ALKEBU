@@ -27,6 +27,77 @@ export type FiberInvoiceResult = {
   currency: typeof FIBER_TESTNET_CURRENCY;
 };
 
+export type FiberLspRegistrationProof = {
+  root_signer_pubkey: string;
+  request_id: string;
+  signed_at: string;
+  signature: string;
+};
+
+/**
+ * Submit a client-signed Hosted LSP registration proof.
+ * The operator credential is read only on the API server and is never returned.
+ * The tenant token is returned to the authenticated wallet owner, not persisted here.
+ */
+export async function registerFiberLspTenant(proof: FiberLspRegistrationProof) {
+  const endpoint = process.env.FIBER_LSP_RPC_URL;
+  const operatorToken = process.env.FIBER_LSP_OPERATOR_TOKEN;
+  if (!endpoint || !operatorToken) {
+    throw new Error("Hosted Fiber LSP registration is not configured.");
+  }
+
+  const url = new URL(endpoint);
+  const localHost = ["localhost", "127.0.0.1", "::1"].includes(url.hostname);
+  if (url.protocol !== "https:" && !(localHost && url.protocol === "http:")) {
+    throw new Error("Hosted Fiber LSP RPC must use HTTPS outside localhost.");
+  }
+
+  const response = await fetch(url, {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${operatorToken}`,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "lsp_register_tenant",
+      params: [proof],
+    }),
+    signal: AbortSignal.timeout(10_000),
+  });
+
+  if (!response.ok) throw new Error(`Hosted Fiber LSP returned HTTP ${response.status}.`);
+  const payload = await response.json() as {
+    result?: {
+      tenant: {
+        tenant_id: string;
+        root_signer_pubkey: string;
+        invoice_pubkey: string;
+      };
+      access_token: string;
+      expires_at_ms: string;
+    };
+    error?: { code?: number; message?: string };
+  };
+  if (payload.error) {
+    throw new Error(`Hosted Fiber LSP registration rejected (${payload.error.code ?? "RPC"}): ${payload.error.message ?? "unknown error"}`);
+  }
+
+  const result = payload.result;
+  if (
+    !result ||
+    !result.tenant?.tenant_id ||
+    !result.tenant.root_signer_pubkey ||
+    !result.tenant.invoice_pubkey ||
+    !result.access_token ||
+    !result.expires_at_ms
+  ) {
+    throw new Error("Hosted Fiber LSP returned an incomplete registration result.");
+  }
+  return result;
+}
+
 export async function createFiberInvoice(input: {
   amountShannons: bigint;
   description: string;

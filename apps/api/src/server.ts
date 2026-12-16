@@ -9,6 +9,7 @@ import { pool } from "./db.js";
 import { registerCheckoutRoutes } from "./checkout.js";
 import { checkFiberNode, createFiberInvoice, getFiberInvoice } from "./fiber.js";
 import { registerWhatsAppRoutes } from "./whatsapp.js";
+import { registerWalletRoutes, registerBuyerWalletRoutes } from "./wallet.js";
 
 const app = Fastify({ logger: true });
 
@@ -63,6 +64,19 @@ const authenticate = async (request: any, reply: any) => {
       return reply.code(401).send({ error: "Invalid session" });
     }
     request.merchant = request.user as MerchantToken;
+  } catch {
+    return reply.code(401).send({ error: "Please verify your WhatsApp number to continue" });
+  }
+};
+
+const authenticateBuyer = async (request: any, reply: any) => {
+  if (!jwtSecret) return reply.code(503).send({ error: "Authentication is not configured" });
+  try {
+    await request.jwtVerify();
+    if (request.user?.role !== "buyer" || !request.user?.sub || !request.user?.phone) {
+      return reply.code(401).send({ error: "Invalid buyer session" });
+    }
+    request.buyer = request.user;
   } catch {
     return reply.code(401).send({ error: "Please verify your WhatsApp number to continue" });
   }
@@ -136,7 +150,7 @@ app.get("/api/v1", async () => ({
   capabilities: ["whatsapp-conversations", "merchant-and-buyer-onboarding", "location-discovery", "catalogue", "orders", "fiber-only-payments"],
 }));
 
-const authRequestSchema = z.object({ phone: phoneSchema });
+const authRequestSchema = z.object({ phone: phoneSchema, role: z.enum(["buyer", "merchant"]).default("merchant") });
 app.post("/api/v1/auth/whatsapp/request", { config: { rateLimit: { max: 5, timeWindow: "1 minute" } } }, async (request, reply) => {
   const parsed = authRequestSchema.safeParse(request.body);
   if (!parsed.success) return reply.code(400).send({ error: "Enter a valid phone number in international format, including + and country code." });
@@ -155,8 +169,8 @@ app.post("/api/v1/auth/whatsapp/request", { config: { rateLimit: { max: 5, timeW
 
     const code = randomInt(0, 1_000_000).toString().padStart(6, "0");
     const challenge = await pool!.query(
-      "INSERT INTO whatsapp_auth_challenges (phone_e164, code_hash, expires_at) VALUES ($1, $2, now() + interval '5 minutes') RETURNING id",
-      [phone, otpDigest("pending", code).toString("hex")],
+      "INSERT INTO whatsapp_auth_challenges (phone_e164, code_hash, expires_at, account_role) VALUES ($1, $2, now() + interval '5 minutes', $3) RETURNING id",
+      [phone, otpDigest("pending", code).toString("hex"), parsed.data.role],
     );
     const challengeId = challenge.rows[0].id as string;
     await pool!.query(
@@ -198,7 +212,7 @@ app.post("/api/v1/auth/whatsapp/verify", async (request, reply) => {
   try {
     await client.query("BEGIN");
     const challengeResult = await client.query(
-      "SELECT id, phone_e164, code_hash, attempts, expires_at, consumed_at FROM whatsapp_auth_challenges WHERE id = $1 FOR UPDATE",
+      "SELECT id, phone_e164, code_hash, attempts, expires_at, consumed_at, account_role FROM whatsapp_auth_challenges WHERE id = $1 FOR UPDATE",
       [parsed.data.challengeId],
     );
     if (challengeResult.rowCount === 0) {
@@ -227,29 +241,34 @@ app.post("/api/v1/auth/whatsapp/verify", async (request, reply) => {
       "UPDATE whatsapp_auth_challenges SET consumed_at = now() WHERE id = $1",
       [parsed.data.challengeId],
     );
-    const merchantResult = await client.query(
-      `INSERT INTO merchants (display_name, phone_e164)
-       VALUES ($1, $2)
-       ON CONFLICT (phone_e164) DO UPDATE SET updated_at = now()
-       RETURNING id, display_name, phone_e164`,
-      [parsed.data.displayName ?? "Merchant " + challenge.phone_e164.slice(-4), challenge.phone_e164],
-    );
+    const accountRole = challenge.account_role === "buyer" ? "buyer" : "merchant";
+    const accountResult = accountRole === "buyer"
+      ? await client.query(
+          `INSERT INTO buyers (display_name, phone_e164)
+           VALUES ($1, $2)
+           ON CONFLICT (phone_e164) DO UPDATE SET updated_at = now()
+           RETURNING id, display_name, phone_e164`,
+          [parsed.data.displayName ?? "Buyer " + challenge.phone_e164.slice(-4), challenge.phone_e164],
+        )
+      : await client.query(
+          `INSERT INTO merchants (display_name, phone_e164)
+           VALUES ($1, $2)
+           ON CONFLICT (phone_e164) DO UPDATE SET updated_at = now()
+           RETURNING id, display_name, phone_e164`,
+          [parsed.data.displayName ?? "Merchant " + challenge.phone_e164.slice(-4), challenge.phone_e164],
+        );
     await client.query("COMMIT");
 
-    const merchant = merchantResult.rows[0];
-    const token = app.jwt.sign({
-      sub: merchant.id,
-      phone: merchant.phone_e164,
-      role: "merchant",
-    });
+    const account = accountResult.rows[0];
+    const token = app.jwt.sign({ sub: account.id, phone: account.phone_e164, role: accountRole });
     return {
       token,
       tokenType: "Bearer",
       expiresInSeconds: 900,
-      merchant: {
-        id: merchant.id,
-        displayName: merchant.display_name,
-        whatsappNumber: merchant.phone_e164,
+      [accountRole]: {
+        id: account.id,
+        displayName: account.display_name,
+        whatsappNumber: account.phone_e164,
       },
     };
   } catch (error) {
@@ -401,6 +420,8 @@ function requestFiberLog(error: unknown) {
 
 await registerCheckoutRoutes(app);
 await registerWhatsAppRoutes(app);
+await registerWalletRoutes(app, authenticate);
+await registerBuyerWalletRoutes(app, authenticateBuyer);
 
 const port = Number(process.env.API_PORT ?? process.env.PORT ?? 4000);
 const host = process.env.HOST ?? "0.0.0.0";
