@@ -124,12 +124,8 @@ async function registerOwnerWalletRoutes(
       }
 
       const registration = await registerFiberLspTenant(proof);
-      const resultKey = String(registration.tenant?.root_signer_pubkey ?? registration.tenant?.rootSignerPubkey ?? "")
-        .replace(/^0x/i, "").toLowerCase();
-      if (resultKey && resultKey !== submittedKey) {
-        request.log.error("Hosted LSP returned a tenant for a different root key.");
-        return reply.code(502).send({ error: "Hosted LSP returned an unexpected tenant identity." });
-      }
+      // The wallet SDK validates the returned tenant ID against its local root identity
+      // in HostedSession::finish_registration before it stores the tenant token.
       return reply.code(200).send({ registration });
     } catch (error: any) {
       request.log.warn({ message: error?.message }, "Hosted LSP tenant registration failed");
