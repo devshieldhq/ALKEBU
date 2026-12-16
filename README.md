@@ -46,6 +46,8 @@ Fiber is the only supported payment method. The API must connect to a trusted pr
 
 The ALKEBU Fiber SDK adapter has previously been tested locally for node-info, invoice creation and invoice lookup. Channel opening and settlement remain unverified; no successful settlement is claimed.
 
+**Current Fiber setup and implementation notes:** [docs/fiber-testnet-progress.md](docs/fiber-testnet-progress.md). This records the verified Windows v0.10.1 node, separate v0.11.0-rc1 Hosted LSP installation, Biscuit CLI build blocker, wallet database foundation, and the remaining end-to-end milestones. No node secrets or private keys are stored in the repository.
+
 ## Web demo
 
 [Open the ALKEBU demo](https://alkebu-demo.onrender.com/demo) · [Visit the landing page](https://alkebu-demo.onrender.com)
@@ -58,6 +60,7 @@ The website is the public introduction and demonstration surface. WhatsApp is th
 apps/api/       Fastify API, WhatsApp webhook and Fiber integration
 apps/web/       Next.js public website and demo
 database/       PostgreSQL schema and migrations
+docs/           Setup, operations and integration notes
 packages/       Shared domain types
 ```
 
