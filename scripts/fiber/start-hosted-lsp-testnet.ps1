@@ -90,7 +90,9 @@ $previousLog = $env:RUST_LOG
 try {
   $env:FIBER_SECRET_KEY_PASSWORD = $password
   $env:RUST_LOG = "info"
-  $process = Start-Process -FilePath $fnn -ArgumentList @("-c", $configPath, "-d", $fiberHome) -WorkingDirectory $fiberHome -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
+  Write-Host "Starting FNN with explicit data directory: $fiberHome"
+  Write-Host "Starting FNN with explicit CKB key directory: $ckbKeyDir"
+  $process = Start-Process -FilePath $fnn -ArgumentList @("-c", $configPath, "-d", $fiberHome, "--ckb-base-dir", $ckbKeyDir) -WorkingDirectory $fiberHome -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
 } finally {
   $env:FIBER_SECRET_KEY_PASSWORD = $previousPassword
   $env:RUST_LOG = $previousLog
