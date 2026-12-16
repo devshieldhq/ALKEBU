@@ -7,6 +7,8 @@ $configDir = Join-Path $fiberHome "config\testnet"
 $configPath = Join-Path $configDir "config.yml"
 $templatePath = Join-Path $repoRoot "docs\fiber\hosted-lsp-testnet.example.yml"
 $privateKey = Join-Path $fiberHome "biscuit-private.key"
+$ckbKeyDir = Join-Path $fiberHome "ckb"
+$ckbKeyPath = Join-Path $ckbKeyDir "key"
 $readToken = Join-Path $fiberHome "lsp-status.token"
 $writeToken = Join-Path $fiberHome "lsp-operator.token"
 $stdout = Join-Path $fiberHome "hosted-lsp.stdout.log"
@@ -34,6 +36,31 @@ $yaml = $yaml.Replace("C:/Users/Marykimuyu/fiber-hosted-lsp-testnet/biscuit-priv
 Set-Content -Path $configPath -Value $yaml -Encoding utf8
 Write-Host "Installed Hosted LSP testnet config: $configPath"
 
+# FNN requires its own CKB funding key at <data-dir>\ckb\key.
+# This is separate from the Biscuit key used to authorize LSP RPC calls.
+if (-not (Test-Path $ckbKeyPath -PathType Leaf)) {
+  New-Item -ItemType Directory -Path $ckbKeyDir -Force | Out-Null
+  $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+  $randomKeyBytes = New-Object byte[] 32
+  try {
+    $rng.GetBytes($randomKeyBytes)
+    $ckbPrivateKey = [BitConverter]::ToString($randomKeyBytes).Replace("-", "").ToLowerInvariant()
+    [System.IO.File]::WriteAllText($ckbKeyPath, $ckbPrivateKey, [System.Text.Encoding]::ASCII)
+  } finally {
+    [Array]::Clear($randomKeyBytes, 0, $randomKeyBytes.Length)
+    $rng.Dispose()
+    $ckbPrivateKey = $null
+  }
+  Write-Host "Created a fresh local CKB testnet funding key at: $ckbKeyPath"
+  Write-Host "Keep the entire Fiber data folder and its encryption password backed up securely."
+} else {
+  $existingCkbKey = (Get-Content $ckbKeyPath -Raw).Trim()
+  if ($existingCkbKey -notmatch "^[0-9a-fA-F]{64}$") {
+    throw "The existing CKB key file is not a 32-byte hex key. It was not changed."
+  }
+  Write-Host "Using the existing local CKB wallet key."
+}
+
 if (-not (Test-Path $readToken)) {
   Push-Location $repoRoot
   try {
@@ -60,7 +87,7 @@ $previousLog = $env:RUST_LOG
 try {
   $env:FIBER_SECRET_KEY_PASSWORD = $password
   $env:RUST_LOG = "info"
-  $process = Start-Process -FilePath $fnn -ArgumentList @("--dir", $configDir) -WorkingDirectory $fiberHome -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
+  $process = Start-Process -FilePath $fnn -ArgumentList @("-c", $configPath, "-d", $fiberHome) -WorkingDirectory $fiberHome -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
 } finally {
   $env:FIBER_SECRET_KEY_PASSWORD = $previousPassword
   $env:RUST_LOG = $previousLog
