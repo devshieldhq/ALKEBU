@@ -11,7 +11,7 @@ type Wallet = {
   walletAddress: string | null;
   fiberTenantId: string | null;
   fiberInvoicePublicKey: string | null;
-  fiberTenantExpiresAt: number | null;
+  fiberTenantExpiresAt: number | string | null;
   fiberRegisteredAt: string | null;
   status: "provisioning" | "active" | "suspended" | "recovery_required";
   createdAt: string;
