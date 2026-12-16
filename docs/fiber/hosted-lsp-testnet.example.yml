@@ -68,6 +68,9 @@ lsp:
   max_pending_deliveries_per_tenant: 64
 
 ckb:
+  # Pin the funding-key directory explicitly so FNN and the bootstrap script use
+  # the same <data-dir>/ckb/key path. The script replaces this Windows example path.
+  base_dir: "C:/Users/Marykimuyu/fiber-hosted-lsp-testnet/ckb"
   rpc_url: "https://testnet.ckbapp.dev/"
   udt_whitelist:
     - name: RUSD
