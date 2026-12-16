@@ -10,6 +10,17 @@ The wallet signing identity and signing state belong to the user's browser stora
 
 A Hosted LSP tenant has a stable wallet identity/public key. It is not a reusable payment invoice. To receive a payment, the wallet opens a ready channel and creates a new invoice for the amount and expiry. The invoice is what the payer scans, copies, or opens. ALKEBU may show the stable public wallet identity as the account's Fiber ID, and a fresh invoice/QR for each requested payment.
 
+## Buyer and merchant account coverage
+
+Both account types use the same wallet lifecycle but remain separate ALKEBU identities and database records:
+
+| Account | Authenticated wallet API | Portal |
+| --- | --- | --- |
+| Buyer | `/api/v1/buyer/wallets/*` | `/buyer/wallet` |
+| Merchant | `/api/v1/wallets/*` | `/merchant/wallet` |
+
+The API registers buyer and merchant routes independently with their respective authentication guards. A buyer's wallet lookup and Hosted LSP registration are scoped to the buyer identity; a merchant cannot access that wallet by changing a URL, and vice versa. Both portals use the shared wallet UI, which displays the Hosted LSP tenant ID and invoice public key only after the API has stored confirmed registration metadata.
+
 ## Signup and wallet lifecycle
 
 1. User completes ALKEBU WhatsApp OTP signup/login.
@@ -24,7 +35,8 @@ A Hosted LSP tenant has a stable wallet identity/public key. It is not a reusabl
 
 ## Current implementation boundary
 
-- API account authentication and buyer/merchant wallet route scaffolding exist.
+- API account authentication and buyer/merchant wallet routes exist, including separate buyer and merchant Hosted LSP registration endpoints.
+- The shared buyer/merchant wallet portal displays stored Hosted LSP tenant metadata when registration has actually succeeded.
 - The API has a Hosted LSP registration proxy and tenant metadata columns.
 - The web app does not yet initialize the TypeScript Hosted LSP SDK, generate/restore a signer, open channels, or implement send/receive.
 - The current wallet registration endpoint accepts a caller-supplied public key; it is not the complete SDK-driven signup flow.
