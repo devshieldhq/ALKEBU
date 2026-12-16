@@ -1,6 +1,7 @@
 import type { FastifyInstance, preHandlerHookHandler } from "fastify";
 import { z } from "zod";
 import { pool } from "./db.js";
+import { registerFiberLspTenant } from "./fiber.js";
 
 type Identity = { sub: string; phone: string };
 type OwnerType = "buyer" | "merchant";
@@ -8,6 +9,12 @@ type OwnerType = "buyer" | "merchant";
 const registerWalletBody = z.object({
   walletPublicKey: z.string().regex(/^0[23][0-9a-fA-F]{64}$/, "Provide a compressed secp256k1 public key."),
   walletAddress: z.string().trim().min(20).max(512).optional(),
+});
+const lspRegistrationBody = z.object({
+  root_signer_pubkey: z.string().regex(/^(?:0x)?0[23][0-9a-fA-F]{64}$/),
+  request_id: z.string().regex(/^0x[0-9a-fA-F]{64}$/),
+  signed_at: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  signature: z.string().regex(/^(?:0x)?[0-9a-fA-F]{128}$/),
 });
 const transactionQuery = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(25),
@@ -82,6 +89,53 @@ async function registerOwnerWalletRoutes(
       if (error?.code === "23505") return reply.code(409).send({ error: "A wallet is already registered for this account or phone number." });
       request.log.error({ err: error }, "Wallet registration failed");
       return reply.code(500).send({ error: "Unable to register wallet." });
+    }
+  });
+
+  // The wallet signs this proof locally. The API only checks account ownership and
+  // forwards it with its server-only operator credential; the tenant token is returned
+  // to this authenticated owner and is never written to Supabase.
+  app.post(basePath + "/lsp/register", {
+    preHandler: authenticate,
+    config: { rateLimit: { max: 3, timeWindow: "1 minute" } },
+  }, async (request, reply) => {
+    const parsed = lspRegistrationBody.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: "Invalid Hosted LSP registration proof.", details: parsed.error.flatten() });
+    if (!pool) return reply.code(503).send({ error: "Wallet database is not configured." });
+
+    const identity = identityFor(request);
+    const proof = parsed.data;
+    const now = Date.now();
+    if (proof.signed_at < now - 5 * 60_000 || proof.signed_at > now + 30_000) {
+      return reply.code(400).send({ error: "Registration proof timestamp is outside Fiber's accepted window." });
+    }
+
+    try {
+      const wallet = await pool.query(
+        "SELECT wallet_public_key FROM wallet_accounts WHERE owner_type = $1 AND owner_id = $2 AND owner_phone_e164 = $3 LIMIT 1",
+        [ownerType, identity.sub, identity.phone],
+      );
+      if (!wallet.rowCount) return reply.code(404).send({ error: "Register this wallet identity before Hosted LSP registration." });
+
+      const submittedKey = proof.root_signer_pubkey.replace(/^0x/i, "").toLowerCase();
+      const ownedKey = String(wallet.rows[0].wallet_public_key).replace(/^0x/i, "").toLowerCase();
+      if (submittedKey !== ownedKey) {
+        return reply.code(403).send({ error: "The registration proof does not belong to this account's registered wallet key." });
+      }
+
+      const registration = await registerFiberLspTenant(proof);
+      const resultKey = String(registration.tenant?.root_signer_pubkey ?? registration.tenant?.rootSignerPubkey ?? "")
+        .replace(/^0x/i, "").toLowerCase();
+      if (resultKey && resultKey !== submittedKey) {
+        request.log.error("Hosted LSP returned a tenant for a different root key.");
+        return reply.code(502).send({ error: "Hosted LSP returned an unexpected tenant identity." });
+      }
+      return reply.code(200).send({ registration });
+    } catch (error: any) {
+      request.log.warn({ message: error?.message }, "Hosted LSP tenant registration failed");
+      const message = String(error?.message ?? "");
+      if (message.includes("not configured")) return reply.code(503).send({ error: "Hosted Fiber LSP registration is not configured yet." });
+      return reply.code(502).send({ error: "Hosted Fiber LSP registration failed. The wallet may retry with a fresh request ID and proof." });
     }
   });
 
