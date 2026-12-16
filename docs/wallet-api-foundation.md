@@ -44,7 +44,11 @@ The registration request contains a 33-byte compressed public key and an optiona
 
 ## Next implementation milestone
 
-Integrate and security-review the independently maintained TypeScript `fiber-lsp-sdk@0.1.1` browser client against Fiber `v0.11.0-rc1` (testnet only). It wraps Fiber's Rust signer in WASM and uses encrypted IndexedDB storage. It is not an official Fiber/Nervos SDK, so pin the exact version and test recovery before enabling real funds. ALKEBU must supply trusted LSP network configuration, an independent CKB chain provider, a real user-controlled CKB funding wallet, and explicit approval for wallet-funded transactions.
+1. Start a separate Fiber `v0.11.0-rc1` Hosted LSP node using `docs/fiber/hosted-lsp-testnet.example.yml` and a fresh data directory. Do not upgrade or reuse the existing v0.10.1 node database.
+2. Generate a Biscuit keypair and a server-only `write("lsp")` operator token using the repository's Node helper scripts. Keep both private files outside Git and Supabase.
+3. Configure the local API with the LSP RPC URL and operator token. Keep the LSP RPC bound to localhost for local development; never expose raw Fiber RPC publicly.
+4. Integrate and security-review the independently maintained TypeScript `fiber-lsp-sdk@0.1.1` browser client against Fiber `v0.11.0-rc1` (testnet only). It wraps Fiber's Rust signer in WASM and uses encrypted IndexedDB storage. It is not an official Fiber/Nervos SDK, so pin the exact version and test recovery before enabling real funds.
+5. Supply the SDK with trusted LSP network configuration, an independent CKB chain provider, a real user-controlled CKB funding wallet, and explicit approval for wallet-funded transactions. A testnet CKB wallet with sufficient faucet-funded CKB is required before opening channels.
 
 The browser wallet runtime must:
 1. Generate or import the root key locally and offer an explicit secure backup flow.
