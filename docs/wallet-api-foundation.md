@@ -9,7 +9,8 @@ This is an implementation-status document. The wallet API and portals are scaffo
 - Wallet registration accepts a compressed secp256k1 public key only. The API never accepts or stores a private key, seed phrase, recovery phrase, or channel signer state.
 - Registration is idempotent for the same public key and creates a `provisioning` record.
 - Buyer and merchant wallet portals show registration and transaction history, with balance unavailable until independently verified from Fiber channel state.
-- Migrations `0006_buyer_wallet_identity.sql` and `0007_role_scoped_wallet_phone.sql` are committed but have not been applied to production Supabase.
+- Migrations `0006_buyer_wallet_identity.sql`, `0007_role_scoped_wallet_phone.sql`, and `0008_hosted_lsp_tenant_binding.sql` are committed but have not been applied to production Supabase.
+- The Hosted LSP registration endpoint accepts the TypeScript SDK's hexadecimal `signed_at` field, binds the returned tenant ID and invoice public key to the authenticated wallet, and returns the SDK's expected registration result shape. It never stores the tenant access token.
 
 ## Endpoints
 
@@ -28,7 +29,7 @@ The registration request contains a 33-byte compressed public key and an optiona
 ## Not implemented yet
 
 - Local root-key creation, encrypted backup/recovery, and durable channel signer storage.
-- Hosted LSP tenant registration and tenant-token lifecycle.
+- Browser-side SDK integration, unlock/backup UX, and tenant-token refresh lifecycle.
 - Channel opening with external funding, independent CKB transaction verification, and watchtower-backed signing.
 - Verified channel balances, invoice creation, outbound payment, inbound settlement, and reconciliation.
 - Live WhatsApp delivery and production wallet provisioning.
@@ -45,7 +46,7 @@ The registration request contains a 33-byte compressed public key and an optiona
 
 Integrate the official Fiber `fiber-lsp-sdk` from tag `v0.11.0-rc1` into a local signer runtime. The SDK is portable Rust and supports native and `wasm32` targets. ALKEBU must supply durable `SignerStore` and `HostedSessionState` persistence, trusted LSP configuration, a tenant-opening transport, an independent funding verifier, and explicit user approval for wallet-funded transactions.
 
-The signer runtime must:
+The browser wallet runtime must:
 1. Generate or import the root key locally and offer an explicit secure backup flow.
 2. Persist SDK signer records atomically; never restore stale signer snapshots or reuse MuSig2 nonces.
 3. Generate a fresh registration proof locally and send only the proof to the ALKEBU hosting API.
