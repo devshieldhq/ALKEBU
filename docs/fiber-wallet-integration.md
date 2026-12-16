@@ -26,7 +26,7 @@ The API registers buyer and merchant routes independently with their respective 
 1. User completes ALKEBU WhatsApp OTP signup/login.
 2. In the browser, initialize `fiber-lsp-sdk` with persistent, per-account browser storage and a trusted CKB chain adapter.
 3. Call SDK `setup()`. The SDK creates/restores the root signer and generates the registration proof locally.
-4. Send that proof to the authenticated ALKEBU registration endpoint. The API verifies that the proof belongs to the authenticated account, calls `lsp_register_tenant` using its server-only operator token, stores only the tenant ID and public metadata, and returns the tenant credential to the SDK.
+4. The SDK sends that proof to the authenticated ALKEBU `/lsp/register` endpoint. If the account has no wallet row yet, the API creates one from the public root key in the signed proof. The Hosted LSP validates the signature, the API binds the returned tenant to the authenticated buyer/merchant, stores only the tenant ID and public metadata, and returns the tenant credential to the SDK.
 5. Persist SDK tenant/session state in browser storage. Restore it on subsequent logins in the same browser profile.
 6. Before enabling send/receive, open a private channel with an approved funding wallet, independently verify the funding proposal and on-chain transaction, and wait for channel readiness.
 7. Receive: create an invoice from the ready channel and show its invoice/QR/share action. Confirm receipt only after the SDK reports a completed `Paid` invoice.
@@ -39,9 +39,10 @@ The API registers buyer and merchant routes independently with their respective 
 - The shared buyer/merchant wallet portal displays stored Hosted LSP tenant metadata when registration has actually succeeded.
 - The API has a Hosted LSP registration proxy and tenant metadata columns.
 - The web app does not yet initialize the TypeScript Hosted LSP SDK, generate/restore a signer, open channels, or implement send/receive.
-- The current wallet registration endpoint accepts a caller-supplied public key; it is not the complete SDK-driven signup flow.
+- The Hosted LSP registration endpoint now auto-creates the wallet account row from the SDK-generated public root key after the authenticated account submits its proof. Private keys are never accepted by the API.
+- Supabase migrations 0005–0008, including the buyer identity and role-scoped phone fixes, are now applied to the production ALKEBU project and the Hosted LSP tenant columns have been verified.
 - The local Fiber v0.11.0-rc1 process previously failed during CKB actor startup. The Hosted LSP must pass `lsp_get_status` before tenant registration can be tested.
-- Migrations 0005–0008 must be applied to the target Supabase database before wallet endpoints can work.
+- The web app still does not initialize the TypeScript Hosted LSP SDK, create/restore signers, open channels, or implement send/receive.
 - The browser SDK is community-maintained, not an official Nervos SDK. Pin and test its version against Fiber v0.11.0-rc1 on testnet only.
 
 ## Blocking integration inputs
