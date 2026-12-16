@@ -117,23 +117,33 @@ async function registerOwnerWalletRoutes(
     }
 
     try {
+      const submittedKey = proof.root_signer_pubkey.replace(/^0x/i, "").toLowerCase();
       const wallet = await pool.query(
         "SELECT wallet_public_key, lsp_tenant_id FROM wallet_accounts WHERE owner_type = $1 AND owner_id = $2 AND owner_phone_e164 = $3 LIMIT 1",
         [ownerType, identity.sub, identity.phone],
       );
-      if (!wallet.rowCount) return reply.code(404).send({ error: "Register this wallet identity before Hosted LSP registration." });
 
-      const submittedKey = proof.root_signer_pubkey.replace(/^0x/i, "").toLowerCase();
-      const ownedKey = String(wallet.rows[0].wallet_public_key).replace(/^0x/i, "").toLowerCase();
-      if (submittedKey !== ownedKey) {
-        return reply.code(403).send({ error: "The registration proof does not belong to this account's registered wallet key." });
+      if (wallet.rowCount) {
+        const ownedKey = String(wallet.rows[0].wallet_public_key).replace(/^0x/i, "").toLowerCase();
+        if (submittedKey !== ownedKey) {
+          return reply.code(403).send({ error: "The registration proof does not belong to this account's registered wallet key." });
+        }
+      } else {
+        // The SDK generated this root key locally and the Hosted LSP validates its
+        // signature. Create the account row automatically; never accept private keys.
+        await pool.query(
+          `INSERT INTO wallet_accounts
+             (owner_type, owner_id, owner_phone_e164, network, wallet_public_key, status)
+           VALUES ($1, $2, $3, 'testnet', $4, 'provisioning')`,
+          [ownerType, identity.sub, identity.phone, submittedKey],
+        );
       }
 
       const registration = await registerFiberLspTenant(proof);
       if (registration.tenant.root_signer_pubkey?.replace(/^0x/i, "").toLowerCase() !== submittedKey) {
         return reply.code(502).send({ error: "Hosted Fiber LSP returned a tenant for a different wallet key." });
       }
-      const existingTenantId = wallet.rows[0].lsp_tenant_id as string | null;
+      const existingTenantId = wallet.rows[0]?.lsp_tenant_id as string | null ?? null;
       if (existingTenantId && existingTenantId !== registration.tenant.tenant_id) {
         return reply.code(409).send({ error: "This wallet is already bound to a different Hosted LSP tenant." });
       }
