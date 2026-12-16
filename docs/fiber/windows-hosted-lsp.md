@@ -12,7 +12,7 @@ The shipped testnet configuration is:
 
 \`config\testnet\config.yml\`
 
-Use that file as the one working configuration. Back it up before editing it. Do not copy the v0.10.1 database into this directory.
+Use that file as the one working configuration. Back it up before editing it. Do not copy the v0.10.1 database into this directory. Because the v0.10.1 process is still running, the new node must use different P2P, HTTP RPC, and WebSocket ports. This guide assigns 8328, 8327, and 8329 respectively; keep the old node on its existing ports.
 
 ## 2. Generate the Biscuit key pair locally
 
@@ -35,17 +35,18 @@ Never commit the private key or an operator token.
 
 ## 3. Enable Hosted LSP in the shipped testnet config
 
-Back up and edit only the relevant settings in \`config\testnet\config.yml\`. Preserve the release's existing testnet bootnodes, chain scripts, Fiber listening address, and CKB settings.
+Back up and edit only the relevant settings in \`config\testnet\config.yml\`. Preserve the release's existing testnet bootnodes, chain scripts, and CKB settings. Change only the new node's listener ports to avoid colliding with the running v0.10.1 node.
 
 Ensure these settings are present, merging them into existing sections rather than duplicating YAML keys:
 
 \`\`\`yaml
 fiber:
+  listening_addr: "/ip4/0.0.0.0/tcp/8328"
   disable_built_in_watchtower: false
 
 rpc:
-  listening_addr: "127.0.0.1:8227"
-  ws_listening_addr: "127.0.0.1:8229"
+  listening_addr: "127.0.0.1:8327"
+  ws_listening_addr: "127.0.0.1:8329"
   biscuit_public_key: "ed25519/REPLACE_WITH_GENERATED_PUBLIC_KEY"
   biscuit_private_key_path: "C:/Users/<USER>/fiber-hosted-lsp-testnet/biscuit-private.key"
   enabled_modules:
@@ -73,7 +74,7 @@ services:
   - lsp
 \`\`\`
 
-The shipped config already has an \`lsp\` section, but the service is commented out. Uncomment/add \`lsp\` under \`services\`, and make sure \`lsp\` is also in \`rpc.enabled_modules\`. Keep RPC and WebSocket bound to localhost. Do not expose ports 8227/8229 directly to the internet. Hosted LSP requires the built-in watchtower to remain enabled.
+The shipped config already has an \`lsp\` section, but the service is commented out. Uncomment/add \`lsp\` under \`services\`, and make sure \`lsp\` is also in \`rpc.enabled_modules\`. Keep RPC and WebSocket bound to localhost. Do not expose ports 8327/8329 directly to the internet. Hosted LSP requires the built-in watchtower to remain enabled.
 
 ## 4. Create a server-only operator token
 
