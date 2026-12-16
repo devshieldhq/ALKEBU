@@ -2,17 +2,13 @@ import type { FastifyInstance, preHandlerHookHandler } from "fastify";
 import { z } from "zod";
 import { pool } from "./db.js";
 
-type MerchantIdentity = {
-  sub: string;
-  phone: string;
-  role: "merchant";
-};
+type Identity = { sub: string; phone: string };
+type OwnerType = "buyer" | "merchant";
 
 const registerWalletBody = z.object({
   walletPublicKey: z.string().regex(/^0[23][0-9a-fA-F]{64}$/, "Provide a compressed secp256k1 public key."),
   walletAddress: z.string().trim().min(20).max(512).optional(),
 });
-
 const transactionQuery = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(25),
   before: z.string().datetime().optional(),
@@ -32,32 +28,36 @@ function publicWallet(row: any) {
   };
 }
 
-/**
- * Registers a client-generated public wallet identity for the authenticated merchant.
- * This deliberately does not create keys, register an LSP tenant, or claim the wallet is funded.
- */
-export async function registerWalletRoutes(
+async function registerOwnerWalletRoutes(
   app: FastifyInstance,
-  authenticateMerchant: preHandlerHookHandler,
+  authenticate: preHandlerHookHandler,
+  ownerType: OwnerType,
+  basePath: string,
+  identityProperty: "merchant" | "buyer",
 ) {
-  app.post("/api/v1/wallets/register", { preHandler: authenticateMerchant, config: { rateLimit: { max: 5, timeWindow: "1 minute" } } }, async (request, reply) => {
+  const identityFor = (request: any) => request[identityProperty] as Identity;
+
+  app.post(basePath + "/register", {
+    preHandler: authenticate,
+    config: { rateLimit: { max: 5, timeWindow: "1 minute" } },
+  }, async (request, reply) => {
     const parsed = registerWalletBody.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: "Invalid wallet registration details.", details: parsed.error.flatten() });
     if (!pool) return reply.code(503).send({ error: "Wallet database is not configured." });
+    const identity = identityFor(request);
 
-    const merchant = (request as typeof request & { merchant: MerchantIdentity }).merchant;
     try {
       const existing = await pool.query(
-        "SELECT * FROM wallet_accounts WHERE (owner_type = 'merchant' AND owner_id = $1) OR owner_phone_e164 = $2 LIMIT 1",
-        [merchant.sub, merchant.phone],
+        "SELECT * FROM wallet_accounts WHERE (owner_type = $1 AND owner_id = $2) OR owner_phone_e164 = $3 LIMIT 1",
+        [ownerType, identity.sub, identity.phone],
       );
       if (existing.rowCount) {
         const wallet = existing.rows[0];
-        if (wallet.owner_type !== "merchant" || wallet.owner_id !== merchant.sub || wallet.owner_phone_e164 !== merchant.phone) {
+        if (wallet.owner_type !== ownerType || wallet.owner_id !== identity.sub || wallet.owner_phone_e164 !== identity.phone) {
           return reply.code(409).send({ error: "A wallet identity is already associated with this phone number." });
         }
         if (wallet.wallet_public_key !== parsed.data.walletPublicKey) {
-          return reply.code(409).send({ error: "A wallet is already registered. Wallet key replacement requires the recovery flow." });
+          return reply.code(409).send({ error: "A wallet is already registered. Key replacement requires the recovery flow." });
         }
         if (parsed.data.walletAddress && wallet.wallet_address && wallet.wallet_address !== parsed.data.walletAddress) {
           return reply.code(409).send({ error: "The registered wallet address cannot be changed through this endpoint." });
@@ -74,29 +74,26 @@ export async function registerWalletRoutes(
 
       const inserted = await pool.query(
         `INSERT INTO wallet_accounts (owner_type, owner_id, owner_phone_e164, network, wallet_public_key, wallet_address, status)
-         VALUES ('merchant', $1, $2, 'testnet', $3, $4, 'provisioning')
-         RETURNING *`,
-        [merchant.sub, merchant.phone, parsed.data.walletPublicKey, parsed.data.walletAddress ?? null],
+         VALUES ($1, $2, $3, 'testnet', $4, $5, 'provisioning') RETURNING *`,
+        [ownerType, identity.sub, identity.phone, parsed.data.walletPublicKey, parsed.data.walletAddress ?? null],
       );
       return reply.code(201).send({ wallet: publicWallet(inserted.rows[0]), created: true });
     } catch (error: any) {
-      if (error?.code === "23505") {
-        return reply.code(409).send({ error: "A wallet is already registered for this merchant or phone number." });
-      }
+      if (error?.code === "23505") return reply.code(409).send({ error: "A wallet is already registered for this account or phone number." });
       request.log.error({ err: error }, "Wallet registration failed");
       return reply.code(500).send({ error: "Unable to register wallet." });
     }
   });
 
-  app.get("/api/v1/wallets/me", { preHandler: authenticateMerchant }, async (request, reply) => {
+  app.get(basePath + "/me", { preHandler: authenticate }, async (request, reply) => {
     if (!pool) return reply.code(503).send({ error: "Wallet database is not configured." });
-    const merchant = (request as typeof request & { merchant: MerchantIdentity }).merchant;
+    const identity = identityFor(request);
     try {
       const result = await pool.query(
-        "SELECT * FROM wallet_accounts WHERE owner_type = 'merchant' AND owner_id = $1 AND owner_phone_e164 = $2 LIMIT 1",
-        [merchant.sub, merchant.phone],
+        "SELECT * FROM wallet_accounts WHERE owner_type = $1 AND owner_id = $2 AND owner_phone_e164 = $3 LIMIT 1",
+        [ownerType, identity.sub, identity.phone],
       );
-      if (!result.rowCount) return reply.code(404).send({ error: "No wallet is registered for this merchant yet." });
+      if (!result.rowCount) return reply.code(404).send({ error: "No wallet is registered for this account yet." });
       return { wallet: publicWallet(result.rows[0]) };
     } catch (error) {
       request.log.error({ err: error }, "Wallet lookup failed");
@@ -104,24 +101,23 @@ export async function registerWalletRoutes(
     }
   });
 
-  app.get("/api/v1/wallets/me/transactions", { preHandler: authenticateMerchant }, async (request, reply) => {
+  app.get(basePath + "/me/transactions", { preHandler: authenticate }, async (request, reply) => {
     const parsed = transactionQuery.safeParse(request.query);
     if (!parsed.success) return reply.code(400).send({ error: "Invalid transaction pagination." });
     if (!pool) return reply.code(503).send({ error: "Wallet database is not configured." });
-    const merchant = (request as typeof request & { merchant: MerchantIdentity }).merchant;
+    const identity = identityFor(request);
     try {
       const walletResult = await pool.query(
-        "SELECT id FROM wallet_accounts WHERE owner_type = 'merchant' AND owner_id = $1 AND owner_phone_e164 = $2 LIMIT 1",
-        [merchant.sub, merchant.phone],
+        "SELECT id FROM wallet_accounts WHERE owner_type = $1 AND owner_id = $2 AND owner_phone_e164 = $3 LIMIT 1",
+        [ownerType, identity.sub, identity.phone],
       );
-      if (!walletResult.rowCount) return reply.code(404).send({ error: "No wallet is registered for this merchant yet." });
+      if (!walletResult.rowCount) return reply.code(404).send({ error: "No wallet is registered for this account yet." });
       const result = await pool.query(
         `SELECT id, direction, status, amount_shannons, asset_id, payment_hash, fiber_transaction_id,
                 counterparty_public_key, description, created_at, settled_at
          FROM wallet_transactions
          WHERE wallet_id = $1 AND ($2::timestamptz IS NULL OR created_at < $2)
-         ORDER BY created_at DESC
-         LIMIT $3`,
+         ORDER BY created_at DESC LIMIT $3`,
         [walletResult.rows[0].id, parsed.data.before ?? null, parsed.data.limit],
       );
       return {
@@ -145,4 +141,14 @@ export async function registerWalletRoutes(
       return reply.code(500).send({ error: "Unable to load wallet transactions." });
     }
   });
+}
+
+/** Authenticated merchant wallet registry. Public keys only; no private key or LSP tenant is created here. */
+export function registerWalletRoutes(app: FastifyInstance, authenticateMerchant: preHandlerHookHandler) {
+  return registerOwnerWalletRoutes(app, authenticateMerchant, "merchant", "/api/v1/wallets", "merchant");
+}
+
+/** Buyer wallets are isolated from merchant wallets and use buyer-scoped sessions. */
+export function registerBuyerWalletRoutes(app: FastifyInstance, authenticateBuyer: preHandlerHookHandler) {
+  return registerOwnerWalletRoutes(app, authenticateBuyer, "buyer", "/api/v1/buyer/wallets", "buyer");
 }
