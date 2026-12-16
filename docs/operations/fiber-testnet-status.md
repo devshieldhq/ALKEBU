@@ -46,16 +46,19 @@ The local node had no user channel available for the test. A node cannot prove t
 
 Hosted LSP has NOT been configured or started. Before startup, configure a Biscuit Ed25519 public key and a protected private-key file, enable the LSP service and required RPC modules (`lsp`, `watchtower`, `pubsub`, plus the wallet's required channel/payment/invoice/info/peer/graph modules), and keep the built-in watchtower enabled. Keep RPC bound to localhost for local-only testing. Remote access requires a properly secured HTTPS/WSS deployment; never expose raw Fiber RPC publicly.
 
-## Biscuit CLI build attempt
+## Biscuit tooling on Windows
 
-- Rustup installed using Windows Package Manager.
-- Cargo is available (`cargo 1.100.1`).
-- Attempted `cargo install biscuit-cli --vers 0.6.0-beta.2`.
-- Compilation failed because the Microsoft MSVC linker `link.exe` is not installed.
-- Biscuit CLI is not installed and no Biscuit keypair has been generated.
-- Visual Studio Build Tools have not been installed.
+Rustup and Cargo were installed. The attempt to compile `biscuit-cli 0.6.0-beta.2` failed because the Microsoft MSVC linker `link.exe` is not installed. Visual Studio Build Tools were not installed.
 
-Do not copy secrets into this repository or chat. Generate the operator keypair locally and restrict filesystem access to the private key.
+To avoid that large toolchain installation, this feature branch already includes Node-based helpers:
+- `scripts/fiber/generate-biscuit-keypair.mjs` uses Node's built-in Ed25519 support and writes the private key directly to a local file. It prints only the public key.
+- `scripts/fiber/create-lsp-operator-token.mjs` uses the pinned `@biscuit-auth/biscuit-wasm@0.6.0` dependency to create least-privilege operator tokens without printing their contents.
+- Root `package.json` pins the WASM dependency and provides the `fiber:biscuit:token` helper script.
+
+These scripts have not yet been executed on the developer's machine. From a clean checkout of this feature branch, run `npm install`, then generate the keypair locally:
+`node scripts/fiber/generate-biscuit-keypair.mjs C:\\Users\\Marykimuyu\\fiber-hosted-lsp-testnet\\biscuit-private.key`
+
+Restrict the private-key file ACL using the `icacls` command printed by the script. Put only the printed public key in the node configuration. Create separate `read("lsp")` and `write("lsp")` operator tokens locally using the helper script. Never commit, upload, or paste private keys or token contents. Verify the key and token formats against the v0.11.0-rc1 node before starting the service.
 
 ## ALKEBU integration status
 
@@ -98,10 +101,11 @@ No channel funding or on-chain spend has been authorized or performed as part of
 
 ## Immediate next steps
 
-1. Finish the local Biscuit CLI/keypair setup without changing the existing v0.10.1 node.
-2. Configure and start v0.11.0-rc1 Hosted LSP in its separate data directory, on distinct P2P/RPC ports.
-3. Authenticate locally and verify Hosted LSP status.
-4. Register one test wallet tenant and confirm its token is tenant-scoped.
-5. Implement client-side signing and durable wallet state before opening/funding a channel.
-6. Test a payment between two separately registered test wallets and verify settlement.
-7. Only then design secure hosted connectivity and deploy the ALKEBU integration.
+1. Check out the feature branch locally and install the pinned Node dependencies.
+2. Generate and validate local Biscuit keys and operator tokens.
+3. Configure and start v0.11.0-rc1 Hosted LSP in its separate data directory, on distinct P2P/RPC ports.
+4. Authenticate locally and verify Hosted LSP status.
+5. Register one test wallet tenant and confirm its token is tenant-scoped.
+6. Implement client-side signing and durable wallet state before opening/funding a channel.
+7. Test a payment between two separately registered test wallets and verify settlement.
+8. Only then design secure hosted connectivity and deploy the ALKEBU integration.
