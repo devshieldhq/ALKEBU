@@ -30,7 +30,7 @@ export type FiberInvoiceResult = {
 export type FiberLspRegistrationProof = {
   root_signer_pubkey: string;
   request_id: string;
-  signed_at: number;
+  signed_at: string;
   signature: string;
 };
 
