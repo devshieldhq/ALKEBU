@@ -49,6 +49,7 @@ export default function MerchantLoginPage() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Code verification failed.");
       sessionStorage.setItem("alkebu_access_token", data.token);
+      sessionStorage.setItem("alkebu_account_role", "merchant");
       router.push("/merchant/wallet");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Code verification failed.");
