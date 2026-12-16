@@ -48,7 +48,7 @@ async function registerOwnerWalletRoutes(
 
     try {
       const existing = await pool.query(
-        "SELECT * FROM wallet_accounts WHERE (owner_type = $1 AND owner_id = $2) OR owner_phone_e164 = $3 LIMIT 1",
+        "SELECT * FROM wallet_accounts WHERE owner_type = $1 AND (owner_id = $2 OR owner_phone_e164 = $3) LIMIT 1",
         [ownerType, identity.sub, identity.phone],
       );
       if (existing.rowCount) {
