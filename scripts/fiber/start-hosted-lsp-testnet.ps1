@@ -40,7 +40,7 @@ Write-Host "Installed Hosted LSP testnet config: $configPath"
 # This is separate from the Biscuit key used to authorize LSP RPC calls.
 if (-not (Test-Path $ckbKeyPath -PathType Leaf)) {
   New-Item -ItemType Directory -Path $ckbKeyDir -Force | Out-Null
-  $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+  $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
   $randomKeyBytes = New-Object byte[] 32
   try {
     $rng.GetBytes($randomKeyBytes)
