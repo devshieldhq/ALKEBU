@@ -13,8 +13,13 @@ powershell -ExecutionPolicy Bypass -File scripts\fiber\start-hosted-lsp-testnet.
 The script checks that the executable, Biscuit private key, operator write
 token, and config template exist; checks that ports 8327, 8328, and 8329 are
 free; backs up the current config; installs the Hosted LSP testnet config;
-creates a read-only status token if needed; starts the v0.11 node; and calls
+creates a read-only status token if needed; securely prompts for the CKB
+wallet encryption password; starts the v0.11 node; and calls
 `lsp_get_status` over localhost.
+
+Choose a strong password of at least 12 characters and keep it safe. Fiber
+uses it to encrypt its local CKB wallet key. The script does not save the
+password in the repository or print it.
 
 The operator write token and private key stay on the machine. Do not paste
 either token or the private key into chat, GitHub, or a client-side app.
