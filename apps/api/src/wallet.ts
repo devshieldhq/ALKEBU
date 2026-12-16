@@ -150,6 +150,7 @@ async function registerOwnerWalletRoutes(
     } catch (error: any) {
       request.log.warn({ message: error?.message }, "Hosted LSP tenant registration failed");
       const message = String(error?.message ?? "");
+      if (error?.code === "23505") return reply.code(409).send({ error: "This Hosted LSP tenant is already linked to another wallet." });
       if (message.includes("not configured")) return reply.code(503).send({ error: "Hosted Fiber LSP registration is not configured yet." });
       return reply.code(502).send({ error: "Hosted Fiber LSP registration failed. The wallet may retry with a fresh request ID and proof." });
     }
