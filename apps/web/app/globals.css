@@ -200,3 +200,5 @@ button { cursor: pointer; }
 .wallet-tx b,.wallet-tx small{display:block}.wallet-tx b{font-size:11px}.wallet-tx small{margin-top:5px;color:#8994a7;font-size:9px}.wallet-tx span,.wallet-tx i{font-size:10px;color:#c6ced8}.wallet-tx i{font-style:normal;color:#a7f36b}
 .wallet-disclaimer{margin-top:24px;color:#778397;font-size:10px;line-height:1.8}
 @media(max-width:600px){.wallet-nav{padding:0 18px}.wallet-content{margin:42px auto}.wallet-panel{padding:19px}.wallet-steps,.wallet-overview{grid-template-columns:1fr}.wallet-tx{grid-template-columns:1fr auto}.wallet-tx i{grid-column:2}}
+
+.wallet-workspace-link{font-size:10px;color:#a7f36b}
