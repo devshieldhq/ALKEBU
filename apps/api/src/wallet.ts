@@ -97,9 +97,9 @@ async function registerOwnerWalletRoutes(
     }
   });
 
-  // The wallet signs this proof locally. The API only checks account ownership and
-  // forwards it with its server-only operator credential; the tenant token is returned
-  // to this authenticated owner and is never written to Supabase.
+  // The SDK creates and signs the wallet identity locally. The API binds the
+  // public root key to the authenticated buyer/merchant, then forwards the proof
+  // with its server-only operator credential. Tenant tokens are never stored in Supabase.
   app.post(basePath + "/lsp/register", {
     preHandler: authenticate,
     config: { rateLimit: { max: 3, timeWindow: "1 minute" } },
