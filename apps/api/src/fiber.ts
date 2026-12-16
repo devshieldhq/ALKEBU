@@ -70,7 +70,11 @@ export async function registerFiberLspTenant(proof: FiberLspRegistrationProof) {
   if (!response.ok) throw new Error(`Hosted Fiber LSP returned HTTP ${response.status}.`);
   const payload = await response.json() as {
     result?: {
-      tenant?: { tenant_id?: string };
+      tenant?: {
+        tenant_id?: string;
+        root_signer_pubkey?: string | null;
+        invoice_pubkey?: string;
+      };
       access_token?: string;
       expires_at_ms?: string | number;
     };
@@ -81,7 +85,13 @@ export async function registerFiberLspTenant(proof: FiberLspRegistrationProof) {
   }
 
   const result = payload.result;
-  if (!result?.tenant?.tenant_id || !result.access_token || !result.expires_at_ms) {
+  if (
+    !result?.tenant?.tenant_id ||
+    !result.tenant.root_signer_pubkey ||
+    !result.tenant.invoice_pubkey ||
+    !result.access_token ||
+    !result.expires_at_ms
+  ) {
     throw new Error("Hosted Fiber LSP returned an incomplete registration result.");
   }
   return result;
