@@ -9,6 +9,10 @@ type Wallet = {
   walletPublicKey: string;
   fiberNodePublicKey: string | null;
   walletAddress: string | null;
+  fiberTenantId: string | null;
+  fiberInvoicePublicKey: string | null;
+  fiberTenantExpiresAt: number | null;
+  fiberRegisteredAt: string | null;
   status: "provisioning" | "active" | "suspended" | "recovery_required";
   createdAt: string;
 };
@@ -104,6 +108,22 @@ export default function WalletPortal({ role }: { role: "buyer" | "merchant" }) {
               <div><span>WALLET STATUS</span><strong>{wallet.status.replace("_", " ").toUpperCase()}</strong></div>
               <div><span>NETWORK</span><strong>{wallet.network.toUpperCase()}</strong></div>
               <div><span>AVAILABLE BALANCE</span><strong>Not yet verified</strong></div>
+            </section>
+            <section className="wallet-panel">
+              <h2>Hosted Fiber connection</h2>
+              {wallet.fiberTenantId ? (
+                <>
+                  <span className="wallet-status">TENANT REGISTERED</span>
+                  <p className="wallet-mono">{wallet.fiberTenantId}</p>
+                  <small>Hosted LSP tenant ID · public account metadata</small>
+                  {wallet.fiberInvoicePublicKey ? <p className="wallet-mono">{wallet.fiberInvoicePublicKey}</p> : null}
+                  <small>Invoice public key · not a payment invoice</small>
+                  {wallet.fiberRegisteredAt ? <p>Registered {new Date(wallet.fiberRegisteredAt).toLocaleString()}</p> : null}
+                  {wallet.fiberTenantExpiresAt ? <p>Tenant session expires {new Date(wallet.fiberTenantExpiresAt).toLocaleString()}</p> : null}
+                </>
+              ) : (
+                <p>Your account wallet identity is registered, but Hosted Fiber tenant registration has not been completed.</p>
+              )}
             </section>
             <section className="wallet-panel">
               <h2>Wallet identity</h2>
