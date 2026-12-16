@@ -9,6 +9,7 @@ import { pool } from "./db.js";
 import { registerCheckoutRoutes } from "./checkout.js";
 import { checkFiberNode, createFiberInvoice, getFiberInvoice } from "./fiber.js";
 import { registerWhatsAppRoutes } from "./whatsapp.js";
+import { registerWalletRoutes } from "./wallet.js";
 
 const app = Fastify({ logger: true });
 
@@ -401,6 +402,7 @@ function requestFiberLog(error: unknown) {
 
 await registerCheckoutRoutes(app);
 await registerWhatsAppRoutes(app);
+await registerWalletRoutes(app, authenticate);
 
 const port = Number(process.env.API_PORT ?? process.env.PORT ?? 4000);
 const host = process.env.HOST ?? "0.0.0.0";
