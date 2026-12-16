@@ -50,3 +50,41 @@ Returns at most 100 newest records for the authenticated merchant's wallet. Amou
 - A wallet UI wired to these endpoints.
 
 Do not expose Hosted LSP operator tokens or raw Fiber RPC to browsers. Do not mark an account active or a transaction settled until Fiber has independently verified the relevant state.
+
+
+## Buyer and merchant account onboarding
+
+The WhatsApp OTP request accepts an optional `role` field:
+
+```json
+{ "phone": "+254712345678", "role": "buyer" }
+```
+
+Omitting `role` preserves the existing merchant behavior. The role is stored on the OTP challenge and determines which account table is updated after the OTP is verified. A buyer JWT has `role: "buyer"`; a merchant JWT has `role: "merchant"`. Buyer and merchant identities are separate even when they use different phone numbers.
+
+The buyer web entry point is `/buyer`. Merchant sign-in remains `/merchant`. Both redirect to their role-scoped wallet portal after verification.
+
+## Role-scoped wallet endpoints
+
+Merchant endpoints (merchant JWT):
+- `POST /api/v1/wallets/register`
+- `GET /api/v1/wallets/me`
+- `GET /api/v1/wallets/me/transactions`
+
+Buyer endpoints (buyer JWT):
+- `POST /api/v1/buyer/wallets/register`
+- `GET /api/v1/buyer/wallets/me`
+- `GET /api/v1/buyer/wallets/me/transactions`
+
+Both sets enforce owner ID, owner type, and verified phone matching. A buyer token cannot access merchant wallet records and vice versa.
+
+## Database migration required
+
+Apply `database/migrations/0006_buyer_wallet_identity.sql` after migration 0005. It adds the buyer account table and persists the requested account role on OTP challenges. The migration has been committed to this branch but has not been applied to the production Supabase project.
+
+## Wallet UI status
+
+- `/buyer/wallet` and `/merchant/wallet` are authenticated wallet portals.
+- The portal reads only the signed-in account's wallet and transaction records.
+- If no wallet exists, the portal shows the remaining provisioning steps. It does not generate a fake public key, display a fabricated balance, or claim a Fiber channel is active.
+- A balance is intentionally shown as unavailable until it can be read and verified from the wallet's real channel state.
