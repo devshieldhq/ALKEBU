@@ -4,31 +4,34 @@ const article: React.CSSProperties = { maxWidth: 820, margin: "0 auto", lineHeig
 const muted: React.CSSProperties = { color: "#a6b1bf" };
 const link: React.CSSProperties = { color: "#b8f36b", textDecoration: "underline" };
 
-export const metadata = { title: "Data Deletion Instructions | ALKEBU", description: "How to request deletion of your ALKEBU data." };
+export const metadata = { title: "User Data Deletion | ALKEBU", description: "How to permanently delete your ALKEBU account and associated personal data." };
 export default function DataDeletionPage() {
  return <main style={shell}><article style={article}>
  <header style={{ marginBottom: 42, borderBottom: "1px solid rgba(255,255,255,.12)", paddingBottom: 20 }}>
   <a href="/" style={{ color: "#b8f36b", fontWeight: 800, letterSpacing: ".12em" }}>ALKEBU</a>
   <p style={muted}>Commerce Without Borders</p>
-</header>
- <h1 style={{fontSize:42,lineHeight:1.1}}>Data Deletion Instructions</h1>
+ </header>
+ <h1 style={{fontSize:42,lineHeight:1.1}}>User Data Deletion</h1>
  <p style={muted}>Last updated: 17 December 2026</p>
- <p>You can ask ALKEBU to delete personal information associated with your use of the website or WhatsApp assistant. You do not need to have a Facebook account to make a request.</p>
- <h2>How to request deletion</h2>
+ <p>ALKEBU is designed to let buyers and merchants permanently delete their accounts from inside the product. You do not need to email us to request account deletion.</p>
+ <h2>How to delete your account</h2>
  <ol>
- <li>Email <a href="mailto:muenimary38@gmail.com?subject=ALKEBU%20data%20deletion%20request" style={link}>muenimary38@gmail.com</a> with the subject <b>ALKEBU data deletion request</b>.</li>
- <li>Include the WhatsApp phone number you used with ALKEBU, including its country code. If you used a website account, include the account email address too.</li>
- <li>Tell us whether you want all associated personal information deleted or only specific information.</li>
+ <li>Sign in to your ALKEBU buyer or merchant account.</li>
+ <li>Open your account settings and choose <b>Delete account</b>.</li>
+ <li>Review the deletion notice and confirm that you want to permanently delete your account.</li>
+ <li>Complete the identity confirmation shown in the app. This helps prevent someone else from deleting your account.</li>
  </ol>
- <p>Please do not email passwords, wallet private keys, recovery phrases, payment credentials or identity documents. We may ask for a proportionate way to verify that you control the phone number or account before acting.</p>
- <h2>What happens next</h2>
- <p>After verifying a request, we will delete or de-identify personal information from active ALKEBU systems where we are able to do so. We aim to complete requests within 30 days and will let you know if a request needs more time. Some records may be retained where required by law, to resolve disputes, prevent fraud or maintain essential transaction records. Residual copies in protected backups may remain until those backups are rotated out, after which they are deleted in the ordinary course.</p>
+ <p><b>Availability:</b> The in-app permanent-deletion control is being implemented and is not yet available in every ALKEBU account. We will update this page when the control is live. We do not want to imply that an account can already be deleted through a control that has not shipped.</p>
+ <h2>What deletion means</h2>
+ <p>When the feature is available and your deletion is confirmed, ALKEBU will remove your account profile and associated personal information from active systems where it can lawfully do so, and revoke access to the account. This includes personal contact details and user-managed content associated with the account, subject to the exceptions below.</p>
+ <h2>Information that may be retained</h2>
+ <p>Some limited records may need to be retained where required by law or reasonably necessary for accounting, payment and transaction integrity, fraud prevention, security, or resolving disputes. Where possible, retained records will be de-identified so they are no longer associated with your account. Protected backup copies may remain until the normal backup rotation removes them.</p>
  <h2>WhatsApp and Meta data</h2>
- <p>This request covers information held by ALKEBU. To manage information held by Meta or WhatsApp, you may also need to use the privacy and account controls provided by those services.</p>
+ <p>Deleting your ALKEBU account covers information held by ALKEBU. It does not automatically delete information held by Meta or WhatsApp. Use the privacy and account controls provided by those services to manage data they hold.</p>
  <h2>Questions</h2>
- <p>For help with a deletion request, contact <a href="mailto:muenimary38@gmail.com" style={link}>muenimary38@gmail.com</a>.</p>
+ <p>Read our <a href="/privacy" style={link}>Privacy Policy</a> for more information about how ALKEBU handles personal data.</p>
  <footer style={{ marginTop: 48, paddingTop: 20, borderTop: "1px solid rgba(255,255,255,.12)", ...muted }}>
-  <a href="/privacy" style={link}>Privacy</a> · <a href="/terms" style={link}>Terms</a> · <a href="/data-deletion" style={link}>Data deletion</a> · <a href="mailto:muenimary38@gmail.com" style={link}>Contact</a>
-</footer>
+  <a href="/privacy" style={link}>Privacy</a> · <a href="/terms" style={link}>Terms</a> · <a href="/data-deletion" style={link}>Data deletion</a>
+ </footer>
  </article></main>;
 }
