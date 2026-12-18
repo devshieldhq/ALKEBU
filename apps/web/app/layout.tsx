@@ -7,11 +7,11 @@ const body = Inter({ subsets: ["latin"], variable: "--font-body", display: "swap
 
 export const metadata: Metadata = {
   icons: { icon: "/brand/alkebu-mark.svg", shortcut: "/brand/alkebu-mark.svg" },
-  title: "ALKEBU — Commerce Without Borders",
-  description: "Discover, order, and pay through conversations. Commerce without borders.",
+  title: "ALKEBU — Browser Marketplace Demo",
+  description: "Explore ALKEBU as a buyer or merchant in an interactive browser marketplace demo.",
   openGraph: {
     title: "ALKEBU — Commerce Without Borders",
-    description: "Conversational commerce with Fiber-powered payments.",
+    description: "A browser-based marketplace simulation for products, services and rides. No real orders or payments.",
     images: ["/brand/alkebu-logo-dark.svg"],
     type: "website",
   },

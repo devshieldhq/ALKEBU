@@ -2,61 +2,46 @@
 
 **Commerce Without Borders.**
 
-ALKEBU is a WhatsApp-first global commerce assistant. Buyers discover products, services, shops and rides through conversation. Merchants onboard and manage their offerings through WhatsApp. Location sharing helps surface nearby options while international discovery remains available.
+ALKEBU is a conversational commerce concept for discovering products, services and rides, with a buyer experience and merchant operations designed to work across messaging and web channels.
 
-**Fiber Network is the only payment method in this MVP.** Checkout must create a Fiber invoice and verify payment with the configured Fiber node before an order is marked paid. No alternative payment provider is enabled.
+## Public browser demo
 
-> Status: WhatsApp webhook and conversational onboarding foundation are being implemented. The hosted web demo remains a demonstration, not a live WhatsApp commerce service. A live bot requires Meta WhatsApp Cloud API credentials, a verified webhook subscription, database migrations and a reachable trusted Fiber node.
+- **Website:** https://alkebu-demo.onrender.com
+- **Interactive marketplace:** https://alkebu-demo.onrender.com/simulator
+- **Buyer experience:** https://alkebu-demo.onrender.com/simulator?role=buyer
+- **Merchant experience:** https://alkebu-demo.onrender.com/simulator?role=merchant
 
-## Product experience
+The browser simulator is the primary public demonstration. It includes sample products, services and rides, search and category filters, a buyer cart, demo order requests, merchant listing creation, and accept/decline actions.
 
-- A person messages the ALKEBU WhatsApp number and chooses Merchant or Buyer.
-- Merchants register their business or professional identity, share location, and publish products, services or rides.
-- Buyers browse listings, share location for nearby discovery, or describe what they need to the ALKEBU Assistant.
-- Product photos and WhatsApp location messages are accepted by the bot foundation.
-- Fiber Network is the only payment rail. A payment is confirmed only by backend verification against Fiber.
+### Demo boundaries
 
-## WhatsApp API setup
+- Listings created by a visitor are stored in that browser's local storage.
+- Demo orders and merchant responses exist only in the current browser session.
+- Sample prices are illustrative CKB amounts, not live quotes.
+- Checkout in the marketplace is a preview only. It does not create a Fiber invoice, request funds, or mark an order paid.
+- No real customer, merchant, order, booking, or payment records are created by the browser demo.
 
-Configure these environment variables on the API service:
-
-- `WHATSAPP_API_VERSION`
-- `WHATSAPP_PHONE_NUMBER_ID`
-- `WHATSAPP_ACCESS_TOKEN`
-- `WHATSAPP_WEBHOOK_VERIFY_TOKEN`
-- `WHATSAPP_APP_SECRET`
-
-Set the Meta webhook callback URL to `https://YOUR_API_HOST/api/v1/whatsapp/webhook`, subscribe to the `messages` field, and use the same verify token. Keep the app secret and access token private.
-
-Apply the SQL migration in `database/migrations/0004_whatsapp_first_marketplace.sql` to the PostgreSQL database before enabling the webhook.
-
-### Local conversation simulator
-
-With `NODE_ENV=development` and the API database configured, send a simulated WhatsApp text event to `POST /api/v1/whatsapp/dev/message`:
-
-```json
-{"phone":"+254700000001","text":"hello"}
-```
-
-The endpoint returns ALKEBU's reply without contacting Meta. It also accepts `location` (latitude/longitude/name/address) and `imageMediaId` payloads to exercise those conversation branches. This route is registered only in development or test mode. It is not available in production.
+The legacy `/demo` and merchant entry routes redirect to the primary simulator so visitors use one consistent marketplace experience.
 
 ## Fiber payments
 
-Fiber is the only supported payment method. The API must connect to a trusted private Fiber node on CKB Testnet. Never expose a local Fiber RPC port publicly. An order must not be marked paid based on screenshots, customer claims or client-side state. Verify invoice identity, amount, asset and paid state server-side.
+**Fiber Network is the intended and only payment rail for this MVP.** The separate Fiber sandbox can request testnet invoices from a configured Fiber node and query invoice status. That engineering sandbox is not connected to the browser marketplace checkout.
 
-The ALKEBU Fiber SDK adapter has previously been tested locally for node-info, invoice creation and invoice lookup. Channel opening and settlement remain unverified; no successful settlement is claimed.
+Channel opening and end-to-end buyer-to-merchant settlement remain unverified. Never treat screenshots, customer claims, redirects, or browser state as proof of payment. A production order may be marked paid only after the backend verifies invoice identity, amount, asset and settlement with the trusted Fiber node.
 
-## Web demo
+No real funds should be sent through the demo.
 
-[Open the ALKEBU demo](https://alkebu-demo.onrender.com/demo) · [Visit the landing page](https://alkebu-demo.onrender.com)
+## WhatsApp channel
 
-The website is the public introduction and demonstration surface. WhatsApp is the intended primary customer and merchant experience.
+The WhatsApp Business account is currently restricted by Meta and requires business verification. The WhatsApp bot is therefore paused. The public browser demo is developed independently and does not require WhatsApp registration.
+
+When WhatsApp is available, the API webhook and conversational onboarding foundation can connect to the same commerce core. Keep all Meta access tokens and app secrets private.
 
 ## Repository layout
 
 ```text
 apps/api/       Fastify API, WhatsApp webhook and Fiber integration
-apps/web/       Next.js public website and demo
+apps/web/       Next.js public website and browser simulator
 database/       PostgreSQL schema and migrations
 packages/       Shared domain types
 ```
