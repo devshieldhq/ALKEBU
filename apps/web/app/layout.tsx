@@ -6,12 +6,12 @@ const display = Space_Grotesk({ subsets: ["latin"], variable: "--font-display", 
 const body = Inter({ subsets: ["latin"], variable: "--font-body", display: "swap" });
 
 export const metadata: Metadata = {
+  title: "ALKEBU | Commerce Without Borders",
+  description: "Discover products, services and everyday experiences in one connected marketplace. ALKEBU is building a more human commerce experience.",
   icons: { icon: "/brand/alkebu-mark.svg", shortcut: "/brand/alkebu-mark.svg" },
-  title: "ALKEBU — Browser Marketplace Demo",
-  description: "Explore ALKEBU as a buyer or merchant in an interactive browser marketplace demo.",
   openGraph: {
-    title: "ALKEBU — Commerce Without Borders",
-    description: "A browser-based marketplace simulation for products, services and rides. No real orders or payments.",
+    title: "ALKEBU | Commerce Without Borders",
+    description: "Discover products, services and everyday experiences in one connected marketplace.",
     images: ["/brand/alkebu-logo-dark.svg"],
     type: "website",
   },

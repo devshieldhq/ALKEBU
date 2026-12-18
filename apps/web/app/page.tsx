@@ -1,118 +1,107 @@
 import Link from "next/link";
 import "./landing.css";
 
+const categories = [
+  { icon: "✳", name: "Everyday goods", detail: "Products for daily life" },
+  { icon: "⌘", name: "Digital services", detail: "Skills, creativity and support" },
+  { icon: "↗", name: "Local mobility", detail: "Rides and on-demand journeys" },
+  { icon: "◎", name: "Made by you", detail: "Independent merchants" },
+];
+
+const highlights = [
+  { icon: "01", title: "Start with what you need", copy: "Find a product, service or ride without having to navigate a maze of separate apps." },
+  { icon: "02", title: "Talk through the details", copy: "Ask questions, compare options and make the choice that works for you." },
+  { icon: "03", title: "Move from interest to action", copy: "Keep the request and order journey connected, with clear next steps along the way." },
+];
+
 export default function Home() {
   return (
-    <main className="lp">
-      <header className="lp-nav">
-        <div>
-          <a className="lp-brand" href="#top" aria-label="ALKEBU home">
+    <main className="site">
+      <header className="site-nav">
+        <div className="site-nav-inner">
+          <Link className="site-logo" href="/" aria-label="ALKEBU home">
             <img src="/brand/alkebu-logo-dark.svg" alt="ALKEBU" />
-          </a>
-          <nav className="lp-links" aria-label="Main navigation">
-            <a href="#experience">Experience</a>
-            <a href="#status">Project status</a>
+          </Link>
+          <nav className="site-nav-links" aria-label="Main navigation">
+            <a href="#marketplace">Marketplace</a>
+            <a href="#how-it-works">How it works</a>
+            <a href="#merchants">For merchants</a>
           </nav>
-          <Link className="lp-btn pri sm" href="/simulator">Open browser demo ↗</Link>
+          <div className="site-nav-actions">
+            <Link className="site-text-link" href="/simulator?role=merchant">Merchant preview</Link>
+            <Link className="site-button site-button-dark" href="/simulator">Explore preview <span>↗</span></Link>
+          </div>
         </div>
       </header>
 
-      <section className="lp-hero" id="top">
-        <div>
-          <div className="lp-eyebrow"><i />COMMERCE WITHOUT BORDERS</div>
-          <h1>One marketplace. <em>Every conversation.</em></h1>
-          <p className="lp-sub">
-            ALKEBU brings products, services and rides into one conversational
-            commerce experience. Explore the buyer journey or step into the
-            merchant workspace in your browser.
-          </p>
-          <div className="lp-actions">
-            <Link className="lp-btn pri" href="/simulator?role=buyer">Explore as a buyer ↗</Link>
-            <Link className="lp-btn" href="/simulator?role=merchant">Open merchant demo</Link>
+      <section className="site-hero">
+        <div className="site-hero-copy">
+          <div className="site-eyebrow"><span /> COMMERCE, MORE HUMAN</div>
+          <h1>Good things happen<br />when commerce <em>connects.</em></h1>
+          <p className="site-lead">Discover products, services and everyday experiences in one connected marketplace. ALKEBU is building a simpler way for people and independent businesses to find each other and get things moving.</p>
+          <div className="site-hero-actions">
+            <Link className="site-button site-button-green" href="/simulator?role=buyer">Explore the marketplace <span>↗</span></Link>
+            <a className="site-button site-button-outline" href="#how-it-works">Discover ALKEBU <span>↓</span></a>
           </div>
-          <p className="lp-note">
-            Interactive browser simulation with sample listings. Demo orders,
-            merchant actions and checkout previews stay in this browser session.
-            No real orders or payments are created.
-          </p>
+          <div className="site-trustline"><span className="site-pulse" /> A global commerce experience in development</div>
         </div>
+        <div className="site-hero-art" aria-label="Illustration of connected commerce">
+          <div className="site-orbit site-orbit-one" />
+          <div className="site-orbit site-orbit-two" />
+          <div className="site-orbit-core"><img src="/brand/alkebu-mark.svg" alt="" /></div>
+          <div className="site-float site-float-top"><span className="site-float-icon">✳</span><div><b>Find something good</b><small>Products · Services · Rides</small></div></div>
+          <div className="site-float site-float-bottom"><span className="site-float-icon">↗</span><div><b>Make it happen</b><small>One connected journey</small></div></div>
+          <div className="site-art-caption">ONE MARKETPLACE <i /> MANY POSSIBILITIES</div>
+        </div>
+      </section>
 
-        <div className="lp-demo" aria-label="ALKEBU marketplace preview">
-          <div className="lp-phone">
-            <div className="lp-head">
-              <span className="lp-av">A</span>
-              <div><b>ALKEBU Marketplace</b><small>Buyer and merchant workspace</small></div>
-              <span className="lp-tag">BROWSER DEMO</span>
-            </div>
-            <div className="lp-chat">
-              <div className="lp-b bot"><p>Welcome to ALKEBU. What are you looking for?</p></div>
-              <div className="lp-b me"><p>Show me products and services nearby.</p></div>
-              <div className="lp-b bot wide">
-                <div className="lp-row"><span>☕</span><div><b>Single-origin coffee beans</b><small>Nomad Coffee · Sample listing</small></div></div>
-                <div className="lp-row"><span>🧵</span><div><b>Custom clothing and alterations</b><small>Amani Studio · Sample service</small></div></div>
-                <div className="lp-row"><span>🚗</span><div><b>City car ride</b><small>CityRide · Sample ride</small></div></div>
-              </div>
-              <div className="lp-b bot"><p>Choose an offer to view details, add it to your cart or send a demo request.</p></div>
-            </div>
-            <div className="lp-chips">
-              <span className="lp-chip">Discover offers</span>
-              <span className="lp-chip">Manage requests</span>
-              <span className="lp-chip">Preview checkout</span>
-            </div>
+      <section className="site-ribbon" aria-label="ALKEBU marketplace categories">
+        <span>DISCOVER</span><i /> <span>CONNECT</span><i /> <span>TRADE</span><i /> <span>GROW</span><i /> <span>WITHOUT BORDERS</span>
+      </section>
+
+      <section className="site-section site-market" id="marketplace">
+        <div className="site-section-head">
+          <div><div className="site-eyebrow">THE MARKETPLACE</div><h2>More than a place<br />to <em>shop.</em></h2></div>
+          <p>From the things you use to the services you need, ALKEBU brings different kinds of commerce into one considered experience.</p>
+        </div>
+        <div className="site-category-grid">
+          {categories.map((item) => <article className="site-category" key={item.name}><div className="site-category-icon">{item.icon}</div><div><h3>{item.name}</h3><p>{item.detail}</p></div><span className="site-category-arrow">↗</span></article>)}
+        </div>
+        <div className="site-preview-note"><span>PREVIEW CONTENT</span> The interactive preview contains illustrative sample listings. They are not live merchant offers.</div>
+      </section>
+
+      <section className="site-how" id="how-it-works">
+        <div className="site-section site-how-inner">
+          <div className="site-eyebrow">A CLEARER JOURNEY</div>
+          <div className="site-section-head site-how-head"><h2>From discovery<br />to <em>done.</em></h2><p>Commerce should feel natural. ALKEBU is designed around the conversation and the decisions that move it forward.</p></div>
+          <div className="site-steps">
+            {highlights.map((item) => <article className="site-step" key={item.icon}><span>{item.icon}</span><h3>{item.title}</h3><p>{item.copy}</p></article>)}
           </div>
         </div>
       </section>
 
-      <section className="lp-sec" id="experience">
-        <div className="lp-kick">ONE EXPERIENCE, TWO SIDES</div>
-        <h2>Explore the marketplace from <em>either side.</em></h2>
-        <div className="lp-g3">
-          <article className="lp-card">
-            <span>01 · BUYER</span><h3>Discover and request</h3>
-            <p>Search sample products, services and rides. Review details, add items to a cart and send a demo order request.</p>
-            <p><Link href="/simulator?role=buyer">Enter buyer experience ↗</Link></p>
-          </article>
-          <article className="lp-card">
-            <span>02 · MERCHANT</span><h3>Publish and respond</h3>
-            <p>Create a sample listing in this browser, view incoming demo requests, then accept or decline them.</p>
-            <p><Link href="/simulator?role=merchant">Enter merchant experience ↗</Link></p>
-          </article>
-          <article className="lp-card">
-            <span>03 · CHECKOUT</span><h3>Understand the payment step</h3>
-            <p>Preview the Fiber checkout hand-off. This marketplace simulation does not create a Fiber invoice or mark an order paid.</p>
-            <p><Link href="/simulator">Explore the full demo ↗</Link></p>
-          </article>
+      <section className="site-merchant" id="merchants">
+        <div className="site-merchant-copy">
+          <div className="site-eyebrow">BUILT FOR INDEPENDENT BUSINESS</div>
+          <h2>Your business deserves<br />a bigger <em>conversation.</em></h2>
+          <p>ALKEBU is being shaped to help merchants present what they offer, connect with customers and manage incoming requests in one place.</p>
+          <Link className="site-button site-button-green" href="/simulator?role=merchant">Explore merchant preview <span>↗</span></Link>
+        </div>
+        <div className="site-merchant-visual">
+          <div className="site-merchant-card"><div className="site-merchant-card-top"><span>MERCHANT SPACE</span><span className="site-live-dot" /></div><div className="site-store-avatar">A</div><h3>Your next customer<br />could be anywhere.</h3><div className="site-store-line" /><div className="site-store-stats"><div><b>Discover</b><small>Show what you offer</small></div><div><b>Connect</b><small>Respond to requests</small></div></div></div>
         </div>
       </section>
 
-      <section className="lp-sec" id="status">
-        <div className="lp-kick">CURRENT PROJECT STATUS</div>
-        <h2>Clear about <em>what works today.</em></h2>
-        <div className="lp-g3">
-          <article className="lp-card live">
-            <span>AVAILABLE · DEMO</span><h3>Browser marketplace</h3>
-            <ul><li>Buyer and merchant modes</li><li>Sample products, services and rides</li><li>Cart, requests and merchant responses</li><li>Browser-only sample data</li></ul>
-          </article>
-          <article className="lp-card">
-            <span>TESTNET · EXPERIMENTAL</span><h3>Fiber payments</h3>
-            <ul><li>Fiber is the intended payment rail</li><li>Testnet invoice tooling is separate from marketplace checkout</li><li>End-to-end settlement is not yet verified</li><li>No real funds should be sent</li></ul>
-          </article>
-          <article className="lp-card">
-            <span>PAUSED</span><h3>WhatsApp channel</h3>
-            <ul><li>Meta has restricted the WhatsApp Business account</li><li>Business verification is outstanding</li><li>Browser demo development continues independently</li></ul>
-          </article>
-        </div>
+      <section className="site-final">
+        <div className="site-eyebrow">COME SEE WHAT WE'RE BUILDING</div>
+        <h2>Commerce without<br /><em>the boundaries.</em></h2>
+        <p>Step into the interactive browser preview and explore both sides of the ALKEBU experience.</p>
+        <Link className="site-button site-button-dark" href="/simulator">Enter ALKEBU preview <span>↗</span></Link>
       </section>
 
-      <section className="lp-cta">
-        <div><h2>Take ALKEBU for a spin.</h2><p>Explore the same marketplace as a buyer or merchant.</p></div>
-        <Link className="lp-btn pri" href="/simulator">Launch browser demo ↗</Link>
-      </section>
-
-      <footer className="lp-foot">
-        <a className="lp-brand" href="#top"><img src="/brand/alkebu-logo-dark.svg" alt="ALKEBU" /></a>
-        <span>Commerce Without Borders.</span>
-        <span>Sample data · No real orders · No real payments</span>
+      <footer className="site-footer">
+        <div className="site-footer-top"><Link className="site-logo" href="/"><img src="/brand/alkebu-logo-dark.svg" alt="ALKEBU" /></Link><span>Commerce Without Borders.</span><div><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link><Link href="/data-deletion">Data deletion</Link></div></div>
+        <div className="site-footer-bottom"><span>© {new Date().getFullYear()} ALKEBU</span><span>Building a more connected commerce experience.</span><span>Interactive preview uses sample data. No real orders or payments.</span></div>
       </footer>
     </main>
   );
