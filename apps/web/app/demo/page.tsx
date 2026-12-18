@@ -1,1 +1,5 @@
-import { redirect } from "next/navigation";\n\nexport default function DemoPage() {\n  redirect("/simulator");\n}\n
+import { redirect } from "next/navigation";
+
+export default function DemoPage() {
+  redirect("/simulator");
+}
