@@ -1,1 +1,5 @@
-import { redirect } from "next/navigation";\n\nexport default function MerchantDashboardPage() {\n  redirect("/simulator?role=merchant");\n}\n
+import { redirect } from "next/navigation";
+
+export default function MerchantDashboardPage() {
+  redirect("/simulator?role=merchant");
+}
