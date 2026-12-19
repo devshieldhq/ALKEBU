@@ -28,8 +28,8 @@ export default function Home() {
             <a href="#merchants">For merchants</a>
           </nav>
           <div className="site-nav-actions">
-            <Link className="site-text-link" href="/simulator?role=merchant">Merchant preview</Link>
-            <Link className="site-button site-button-dark" href="/simulator">Explore preview <span>↗</span></Link>
+            <Link className="site-text-link" href="/sign-in">Sign in</Link>
+            <Link className="site-button site-button-dark" href="/simulator">Try demo <span>↗</span></Link>
           </div>
         </div>
       </header>
