@@ -102,6 +102,21 @@ export default function Home() {
         </div>
       </section>
 
+
+      <section className="site-section site-market" id="project-status">
+        <div className="site-section-head">
+          <div><div className="site-eyebrow">PROJECT STATUS · DECEMBER 2026</div><h2>What works.<br />What comes <em>next.</em></h2></div>
+          <p>ALKEBU is an active MVP. Explore the browser experience today and see clearly which capabilities are live, simulated or still being connected.</p>
+        </div>
+        <div className="site-category-grid">
+          <article className="site-category"><div className="site-category-icon">✓</div><div><h3>Available in the demo</h3><p>Browse sample listings, search and filter, switch buyer and merchant views, create browser-only listings, manage demo requests and explore the checkout flow.</p></div></article>
+          <article className="site-category"><div className="site-category-icon">◎</div><div><h3>Simulated payment journey</h3><p>Separate buyer and merchant demo wallets show illustrative balance changes. No real invoice, wallet signature, CKB transfer or blockchain settlement takes place.</p></div></article>
+          <article className="site-category"><div className="site-category-icon">…</div><div><h3>Still in development</h3><p>WhatsApp one-time-code sign-in is not active. The sign-in page does not send a message or create an account. Production merchant onboarding and real order processing are not available yet.</p></div></article>
+          <article className="site-category"><div className="site-category-icon">↗</div><div><h3>Open development</h3><p>Review the source, follow progress and inspect the implementation in the public ALKEBU repository.</p><a href="https://github.com/devshieldhq/ALKEBU" target="_blank" rel="noreferrer">View ALKEBU on GitHub ↗</a></div></article>
+        </div>
+        <div className="site-preview-note"><span>HONEST MVP STATUS</span> Sample listings are illustrative. Demo actions stay in your browser. Fiber Network is the intended payment rail, but the browser checkout is not connected to live Fiber settlement.</div>
+      </section>
+
       <footer className="site-footer">
         <div className="site-footer-top"><Link className="site-logo" href="/"><img src="/brand/alkebu-logo-dark.svg" alt="ALKEBU" /></Link><span>Commerce Without Borders.</span><div><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link><Link href="/data-deletion">Data deletion</Link></div></div>
         <div className="site-footer-bottom"><span>© {new Date().getFullYear()} ALKEBU</span><span>Building a more connected commerce experience.</span><span>Interactive demo uses sample data. No real orders or payments.</span></div>
