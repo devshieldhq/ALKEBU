@@ -28,8 +28,8 @@ export default function Home() {
             <a href="#merchants">For merchants</a>
           </nav>
           <div className="site-nav-actions">
-            <Link className="site-text-link" href="/sign-in">Sign in</Link>
-            <Link className="site-button site-button-dark" href="/simulator">Try demo <span>↗</span></Link>
+            <Link className="site-button site-button-green" href="/sign-in">Try in Browser <span>↗</span></Link>
+            <Link className="site-button site-button-dark" href="/simulator">Demo <span>↗</span></Link>
           </div>
         </div>
       </header>
@@ -40,10 +40,10 @@ export default function Home() {
           <h1>Good things happen<br />when commerce <em>connects.</em></h1>
           <p className="site-lead">Discover products, services and everyday experiences in one connected marketplace. ALKEBU is building a simpler way for people and independent businesses to find each other and get things moving.</p>
           <div className="site-hero-actions">
-            <Link className="site-button site-button-green" href="/simulator?role=buyer">Explore the marketplace <span>↗</span></Link>
-            <a className="site-button site-button-outline" href="#how-it-works">Discover ALKEBU <span>↓</span></a>
+            <Link className="site-button site-button-green" href="/sign-in">Try in Browser <span>↗</span></Link>
+            <Link className="site-button site-button-outline" href="/simulator">Explore Demo <span>↗</span></Link>
           </div>
-          <div className="site-trustline"><span className="site-pulse" /> A global commerce experience in development</div>
+          <div className="site-trustline"><span className="site-pulse" /> WhatsApp sign-in is being prepared; demo access is available now.</div>
         </div>
         <div className="site-hero-art" aria-label="Illustration of connected commerce">
           <div className="site-orbit site-orbit-one" />
@@ -67,7 +67,7 @@ export default function Home() {
         <div className="site-category-grid">
           {categories.map((item) => <article className="site-category" key={item.name}><div className="site-category-icon">{item.icon}</div><div><h3>{item.name}</h3><p>{item.detail}</p></div><span className="site-category-arrow">↗</span></article>)}
         </div>
-        <div className="site-preview-note"><span>PREVIEW CONTENT</span> The interactive preview contains illustrative sample listings. They are not live merchant offers.</div>
+        <div className="site-preview-note"><span>PREVIEW CONTENT</span> The interactive demo contains illustrative sample listings. They are not live merchant offers.</div>
       </section>
 
       <section className="site-how" id="how-it-works">
@@ -85,7 +85,7 @@ export default function Home() {
           <div className="site-eyebrow">BUILT FOR INDEPENDENT BUSINESS</div>
           <h2>Your business deserves<br />a bigger <em>conversation.</em></h2>
           <p>ALKEBU is being shaped to help merchants present what they offer, connect with customers and manage incoming requests in one place.</p>
-          <Link className="site-button site-button-green" href="/simulator?role=merchant">Explore merchant preview <span>↗</span></Link>
+          <Link className="site-button site-button-green" href="/simulator?role=merchant">Explore merchant demo <span>↗</span></Link>
         </div>
         <div className="site-merchant-visual">
           <div className="site-merchant-card"><div className="site-merchant-card-top"><span>MERCHANT SPACE</span><span className="site-live-dot" /></div><div className="site-store-avatar">A</div><h3>Your next customer<br />could be anywhere.</h3><div className="site-store-line" /><div className="site-store-stats"><div><b>Discover</b><small>Show what you offer</small></div><div><b>Connect</b><small>Respond to requests</small></div></div></div>
@@ -95,13 +95,16 @@ export default function Home() {
       <section className="site-final">
         <div className="site-eyebrow">COME SEE WHAT WE'RE BUILDING</div>
         <h2>Commerce without<br /><em>the boundaries.</em></h2>
-        <p>Step into the interactive browser preview and explore both sides of the ALKEBU experience.</p>
-        <Link className="site-button site-button-dark" href="/simulator">Enter ALKEBU preview <span>↗</span></Link>
+        <p>Choose the browser sign-in path or open the separate interactive demo.</p>
+        <div className="site-hero-actions">
+          <Link className="site-button site-button-green" href="/sign-in">Try in Browser <span>↗</span></Link>
+          <Link className="site-button site-button-dark" href="/simulator">Open Demo <span>↗</span></Link>
+        </div>
       </section>
 
       <footer className="site-footer">
         <div className="site-footer-top"><Link className="site-logo" href="/"><img src="/brand/alkebu-logo-dark.svg" alt="ALKEBU" /></Link><span>Commerce Without Borders.</span><div><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link><Link href="/data-deletion">Data deletion</Link></div></div>
-        <div className="site-footer-bottom"><span>© {new Date().getFullYear()} ALKEBU</span><span>Building a more connected commerce experience.</span><span>Interactive preview uses sample data. No real orders or payments.</span></div>
+        <div className="site-footer-bottom"><span>© {new Date().getFullYear()} ALKEBU</span><span>Building a more connected commerce experience.</span><span>Interactive demo uses sample data. No real orders or payments.</span></div>
       </footer>
     </main>
   );
