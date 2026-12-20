@@ -2,7 +2,7 @@
 
 **Commerce Without Borders.**
 
-ALKEBU is a conversational commerce concept for discovering products, services and rides, with a buyer experience and merchant operations designed to work across messaging and web channels.
+ALKEBU is a marketplace prototype for finding products, services and rides. The current public build runs in a browser; WhatsApp support and production order handling are still being developed.
 
 ## Public browser demo
 
@@ -11,7 +11,7 @@ ALKEBU is a conversational commerce concept for discovering products, services a
 - **Buyer experience:** https://alkebu-demo.onrender.com/simulator?role=buyer
 - **Merchant experience:** https://alkebu-demo.onrender.com/simulator?role=merchant
 
-The browser simulator is the primary public demonstration. It includes sample products, services and rides, search and category filters, a buyer cart, demo order requests, merchant listing creation, and accept/decline actions.
+The simulator is the main way to try ALKEBU. Visitors can browse sample products, services and rides, search and filter listings, add items to a cart, send demo requests, and switch to a merchant view to publish sample offers and respond to requests.
 
 ### Demo boundaries
 
@@ -21,7 +21,7 @@ The browser simulator is the primary public demonstration. It includes sample pr
 - Checkout in the marketplace is a preview only. It does not create a Fiber invoice, request funds, or mark an order paid.
 - No real customer, merchant, order, booking, or payment records are created by the browser demo.
 
-The legacy `/demo` and merchant entry routes redirect to the primary simulator so visitors use one consistent marketplace experience.
+The older `/demo` and merchant entry routes redirect to the simulator.
 
 ## Fiber payments
 
@@ -41,9 +41,10 @@ When WhatsApp is available, the API webhook and conversational onboarding founda
 
 ```text
 apps/api/       Fastify API, WhatsApp webhook and Fiber integration
-apps/web/       Next.js public website and browser simulator
+apps/web/       Next.js website and browser simulator
 database/       PostgreSQL schema and migrations
-packages/       Shared domain types
+docs/           Architecture, Fiber and WhatsApp setup notes
+public/         Brand assets
 ```
 
 ## Local development
