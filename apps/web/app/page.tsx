@@ -36,9 +36,9 @@ export default function Home() {
 
       <section className="site-hero">
         <div className="site-hero-copy">
-          <div className="site-eyebrow"><span /> COMMERCE, MORE HUMAN</div>
-          <h1>Good things happen<br />when commerce <em>connects.</em></h1>
-          <p className="site-lead">Discover products, services and everyday experiences in one connected marketplace. ALKEBU is building a simpler way for people and independent businesses to find each other and get things moving.</p>
+          <div className="site-eyebrow"><span /> THE ALKEBU MARKETPLACE</div>
+          <h1>Find what you need.<br />Connect with the people <em>behind it.</em></h1>
+          <p className="site-lead">Find products, services and rides in one place. ALKEBU is building a marketplace where customers can discover an offer, ask questions and connect with the business providing it.</p>
           <div className="site-hero-actions">
             <Link className="site-button site-button-green" href="/sign-in">Try in Browser <span>↗</span></Link>
             <Link className="site-button site-button-outline" href="/simulator">Explore Demo <span>↗</span></Link>
@@ -72,8 +72,8 @@ export default function Home() {
 
       <section className="site-how" id="how-it-works">
         <div className="site-section site-how-inner">
-          <div className="site-eyebrow">A CLEARER JOURNEY</div>
-          <div className="site-section-head site-how-head"><h2>From discovery<br />to <em>done.</em></h2><p>Commerce should feel natural. ALKEBU is designed around the conversation and the decisions that move it forward.</p></div>
+          <div className="site-eyebrow">HOW ALKEBU WORKS</div>
+          <div className="site-section-head site-how-head"><h2>From discovery<br />to <em>done.</em></h2><p>The idea is simple: make it easier to find an offer, discuss the details and send a request without jumping between separate services.</p></div>
           <div className="site-steps">
             {highlights.map((item) => <article className="site-step" key={item.icon}><span>{item.icon}</span><h3>{item.title}</h3><p>{item.copy}</p></article>)}
           </div>
@@ -84,7 +84,7 @@ export default function Home() {
         <div className="site-merchant-copy">
           <div className="site-eyebrow">BUILT FOR INDEPENDENT BUSINESS</div>
           <h2>Your business deserves<br />a bigger <em>conversation.</em></h2>
-          <p>ALKEBU is being shaped to help merchants present what they offer, connect with customers and manage incoming requests in one place.</p>
+          <p>Merchants can use the demo to publish sample offers and respond to customer requests. The production tools for managing real customers and orders are still in development.</p>
           <Link className="site-button site-button-green" href="/simulator?role=merchant">Explore merchant demo <span>↗</span></Link>
         </div>
         <div className="site-merchant-visual">
@@ -93,9 +93,9 @@ export default function Home() {
       </section>
 
       <section className="site-final">
-        <div className="site-eyebrow">COME SEE WHAT WE'RE BUILDING</div>
+        <div className="site-eyebrow">TRY THE CURRENT BUILD</div>
         <h2>Commerce without<br /><em>the boundaries.</em></h2>
-        <p>Choose the browser sign-in path or open the separate interactive demo.</p>
+        <p>WhatsApp sign-in is not active yet. You can explore the marketplace using the demo.</p>
         <div className="site-hero-actions">
           <Link className="site-button site-button-green" href="/sign-in">Try in Browser <span>↗</span></Link>
           <Link className="site-button site-button-dark" href="/simulator">Open Demo <span>↗</span></Link>
@@ -105,8 +105,8 @@ export default function Home() {
 
       <section className="site-section site-market" id="project-status">
         <div className="site-section-head">
-          <div><div className="site-eyebrow">PROJECT STATUS · DECEMBER 2026</div><h2>What works.<br />What comes <em>next.</em></h2></div>
-          <p>ALKEBU is an active MVP. Explore the browser experience today and see clearly which capabilities are live, simulated or still being connected.</p>
+          <div><div className="site-eyebrow">CURRENT PROJECT STATUS</div><h2>What works.<br />What comes <em>next.</em></h2></div>
+          <p>Here is what you can try now, and what still needs to be connected before ALKEBU is ready for real customers.</p>
         </div>
         <div className="site-category-grid">
           <article className="site-category"><div className="site-category-icon">✓</div><div><h3>Available in the demo</h3><p>Browse sample listings, search and filter, switch buyer and merchant views, create browser-only listings, manage demo requests and explore the checkout flow.</p></div></article>
